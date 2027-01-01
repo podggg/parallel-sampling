@@ -441,6 +441,54 @@ theorem restrictWord_low (a : Fin n) (x : Word (Fin N)) (v : Bool) :
     simp
   · rw [Function.update_of_ne c,Function.update_of_ne fun e => c (Fin.castLE_injective h e)]
 
+theorem padFactor_pos (P : Pin (Fin N)) : 0 < padFactor h P := by
+  unfold padFactor
+  positivity
+
+theorem restrictPin_update_high {s : Fin N} (hs : n ≤ s.val) (P : Pin (Fin N))
+    (v : Option Bool) : restrictPin h (Function.update P s v) = restrictPin h P := by
+  funext i
+  unfold restrictPin
+  rw [Function.update_of_ne (castLE_ne h hs i)]
+
+theorem restrictPin_update_low (a : Fin n) (P : Pin (Fin N)) (v : Option Bool) :
+    restrictPin h (Function.update P (Fin.castLE h a) v) =
+      Function.update (restrictPin h P) a v := by
+  funext i
+  unfold restrictPin
+  by_cases e : i = a
+  · subst e
+    simp
+  · have ne : Fin.castLE h i ≠ Fin.castLE h a := fun c => e (Fin.castLE_injective h c)
+    rw [Function.update_of_ne ne,Function.update_of_ne e]
+
+/-- Pinning an original site leaves the mass of the pinned fair bits. -/
+theorem padFactor_update_low {s : Fin N} (hs : s.val < n) (P : Pin (Fin N)) (v : Option Bool) :
+    padFactor h (Function.update P s v) = padFactor h P := by
+  unfold padFactor
+  congr 2
+  refine filter_congr fun i _ => ?_
+  by_cases e : i = s
+  · subst e
+    constructor <;> intro c <;> exact absurd c.1 (by omega)
+  · rw [Function.update_of_ne e]
+
+/-- Pinning a free fair bit halves the mass of the pinned fair bits. -/
+theorem padFactor_update_high {s : Fin N} (hs : n ≤ s.val) {P : Pin (Fin N)} (free : P s = none)
+    (b : Bool) : padFactor h (Function.update P s (some b)) = padFactor h P / 2 := by
+  have e : (univ.filter fun i : Fin N => n ≤ i.val ∧ Function.update P s (some b) i ≠ none) =
+      insert s (univ.filter fun i : Fin N => n ≤ i.val ∧ P i ≠ none) := by
+    ext i
+    by_cases c : i = s
+    · subst c
+      simp [hs]
+    · simp [c]
+  have out : s ∉ univ.filter fun i : Fin N => n ≤ i.val ∧ P i ≠ none := by
+    simp [free]
+  unfold padFactor
+  rw [e,card_insert_of_notMem out,pow_succ]
+  ring
+
 end Single
 
 /-- The mutual information, in nats, between one bit and all the others. -/

@@ -13,34 +13,36 @@ open scoped ENNReal Classical
 namespace ParallelSampling.Upper
 open Cube Program Sampler
 
-variable {ι : Type}
+variable {ι Q : Type}
 
-theorem single_miss (o : Pin ι → ℝ) (s : ι) (P : Pin ι) : miss o (single s P) = 0 := by
+theorem single_miss (acc : Access ι Q) (o : Q → ℝ) (s : ι) (P : Pin ι) :
+    miss o (single acc s P) = 0 := by
   unfold miss
   simp only [single,E_bind,E_ask,E_draw,E_pure,shift_free,Sum.elim_inl,mul_zero,sum_const_zero]
 
-theorem single_excess (o : Pin ι → ℝ) (κ : ℕ → ℕ → ℝ≥0∞) (s : ι) (P : Pin ι)
-    (k : Rej 0 → Prog (Pin ι) Bool) : excess o κ (single s P) k = 0 := by
+theorem single_excess (acc : Access ι Q) (o : Q → ℝ) (κ : ℕ → ℕ → ℝ≥0∞) (s : ι) (P : Pin ι)
+    (k : Rej 0 → Prog Q Bool) : excess o κ (single acc s P) k = 0 := by
   unfold excess
   simp only [single,E_bind,E_ask,E_draw,E_pure,shift_free,Sum.elim_inl,mul_zero,sum_const_zero]
 
-theorem miss_leaf (o : Pin ι → ℝ) (n : ℕ → ℕ) (s : ι) (P : Pin ι) :
-    miss o (first n (.leaf s) P) = 0 :=
-  single_miss o s P
+theorem miss_leaf (acc : Access ι Q) (o : Q → ℝ) (n : ℕ → ℕ) (s : ι) (P : Pin ι) :
+    miss o (first acc n (.leaf s) P) = 0 :=
+  single_miss acc o s P
 
-theorem excess_leaf (o : Pin ι → ℝ) (κ : ℕ → ℕ → ℝ≥0∞) (n : ℕ → ℕ) (s : ι) (P : Pin ι) :
-    excess o κ (first n (.leaf s) P) (correct n (.leaf s) P) = 0 :=
-  single_excess o κ s P _
+theorem excess_leaf (acc : Access ι Q) (o : Q → ℝ) (κ : ℕ → ℕ → ℝ≥0∞) (n : ℕ → ℕ) (s : ι)
+    (P : Pin ι) : excess o κ (first acc n (.leaf s) P) (correct acc n (.leaf s) P) = 0 :=
+  single_excess acc o κ s P _
 
 theorem miss_le_one {Q α ρ : Type} (o : Q → ℝ) (m : Prog Q (α ⊕ ρ)) : miss o m ≤ 1 :=
   (E_mono o m fun x _ _ => by cases x <;> simp).trans (E_one_le o m)
 
-theorem sample_cost (o : Pin ι → ℝ) (n : ℕ → ℕ) {j : ℕ} (T : PTree ι j) (P : Pin ι)
-    (a b : ℝ≥0∞) :
-    (sample n T P).E o (fun _ r q => cost a b r q) ≤
-      cost a b 2 (firstQueries n j) + excess o (cost a b) (first n T P) (correct n T P) :=
+theorem sample_cost (acc : Access ι Q) (o : Q → ℝ) (n : ℕ → ℕ) {j : ℕ} (T : PTree ι j)
+    (P : Pin ι) (a b : ℝ≥0∞) :
+    (sample acc n T P).E o (fun _ r q => cost a b r q) ≤
+      cost a b 2 (firstQueries acc n j) +
+        excess o (cost a b) (first acc n T P) (correct acc n T P) :=
   (finish_cost o (additive_cost a b) _ _).trans
-    (add_le_add (sure_cost o (first_sure o n T P) a b) le_rfl)
+    (add_le_add (sure_cost o (first_sure acc o n T P) a b) le_rfl)
 
 /-- The rejection moment of a block, zero for a single site. -/
 def blockSigma (o : Pin ι → ℝ) (n : ℕ → ℕ) : (j : ℕ) → PTree ι j → Pin ι → ℝ
@@ -58,16 +60,17 @@ def roundsBound (o : Pin ι → ℝ) (n : ℕ → ℕ) : {j : ℕ} → PTree ι 
 
 /-- Queries charged to one block of level j+1: screening in the started
 trials, and the first phases and tests of resumed trials. -/
-def nodeQueries (n : ℕ → ℕ) (j : ℕ) : ℕ :=
-  6 * (firstQueries n j + firstQueries n j + (n (j+1) + 1)) + firstQueries n j +
-    2 * (n (j+1) + 1)
+def nodeQueries (acc : Access ι Q) (n : ℕ → ℕ) (j : ℕ) : ℕ :=
+  6 * (firstQueries acc n j + firstQueries acc n j + acc.wordCost (j+1) (n (j+1) + 1)) +
+    firstQueries acc n j + 2 * acc.wordCost (j+1) (n (j+1) + 1)
 
 /-- Expected queries spent in the corrections of a block. -/
-def queriesBound (o : Pin ι → ℝ) (n : ℕ → ℕ) : {j : ℕ} → PTree ι j → Pin ι → ℝ
+def queriesBound (acc : Access ι Q) (o : Pin ι → ℝ) (n : ℕ → ℕ) :
+    {j : ℕ} → PTree ι j → Pin ι → ℝ
   | _, .leaf _, _ => 0
   | j+1, .node l r, P =>
-      nodeQueries n j +
-        (queriesBound o n l P + ∑ yl, condLaw o P l yl * queriesBound o n r (l.fill yl P))
+      nodeQueries acc n j +
+        (queriesBound acc o n l P + ∑ yl, condLaw o P l yl * queriesBound acc o n r (l.fill yl P))
 
 theorem blockSigma_nonneg (o : Pin ι → ℝ) (n : ℕ → ℕ) : ∀ (j : ℕ) (T : PTree ι j) (P : Pin ι),
     0 ≤ blockSigma o n j T P
@@ -85,104 +88,108 @@ theorem roundsBound_nonneg {o : Pin ι → ℝ} (ho : ∀ P, 0 ≤ o P) (n : ℕ
           (add_nonneg (roundsBound_nonneg ho n r _)
             (mul_nonneg (by norm_num) (blockSigma_nonneg o n _ _ _)))))
 
-theorem queriesBound_nonneg {o : Pin ι → ℝ} (ho : ∀ P, 0 ≤ o P) (n : ℕ → ℕ) :
-    ∀ {j : ℕ} (T : PTree ι j) (P : Pin ι), 0 ≤ queriesBound o n T P
+theorem queriesBound_nonneg (acc : Access ι Q) {o : Pin ι → ℝ} (ho : ∀ P, 0 ≤ o P) (n : ℕ → ℕ) :
+    ∀ {j : ℕ} (T : PTree ι j) (P : Pin ι), 0 ≤ queriesBound acc o n T P
   | _, .leaf _, _ => le_rfl
   | _, .node l r, P =>
-    add_nonneg (Nat.cast_nonneg _) (add_nonneg (queriesBound_nonneg ho n l P)
+    add_nonneg (Nat.cast_nonneg _) (add_nonneg (queriesBound_nonneg acc ho n l P)
       (sum_nonneg fun _ _ => mul_nonneg (div_nonneg (ho _) (ho _))
-        (queriesBound_nonneg ho n r _)))
+        (queriesBound_nonneg acc ho n r _)))
 
-variable [Fintype ι] (ν : Word ι → ℝ) (n : ℕ → ℕ)
+variable [Fintype ι] {acc : Access ι Q} {o : Q → ℝ} {ν : Word ι → ℝ} (n : ℕ → ℕ)
 
 /-- The first phase of a block rejects with probability delta. -/
-theorem miss_node (hν : ∀ x, 0 ≤ ν x) {j : ℕ} (l r : PTree ι j) {P : Pin ι}
+theorem miss_node (hs : acc.Sound o ν) (hν : ∀ x, 0 ≤ ν x) {j : ℕ} (l r : PTree ι j) {P : Pin ι}
     (f : (PTree.node l r).Free P) (pos : 0 < massOf ν P) :
-    miss (massOf ν) (first n (.node l r) P) =
+    miss o (first acc n (.node l r) P) =
       ENNReal.ofReal (delta (condLaw (massOf ν) P (.node l r))
         (prodLaw (massOf ν) P (.node l r)) (n (j+1) + 1)) := by
   have pq := valid_prodLaw ν hν (.node l r) f pos
   have pp := valid_condLaw ν hν (.node l r) f pos
   have d := draft_law pq (n (j+1) + 1)
   unfold miss
-  rw [first_node,propose_law ν hν (Nat.succ_pos _) _ f pos]
+  rw [first_node,propose_law hs hν (Nat.succ_pos _) _ f pos]
   simp only [Sum.elim_inl,Sum.elim_inr,mul_zero,sum_const_zero,zero_add,mul_one]
   unfold delta
   rw [ENNReal.ofReal_sum_of_nonneg fun t _ => mul_nonneg (d.1 t) (rejection_bounds pp pq t).1]
   exact sum_congr rfl fun t _ => (ENNReal.ofReal_mul (d.1 t)).symm
 
-theorem miss_le (hν : ∀ x, 0 ≤ ν x) : ∀ {j : ℕ} (T : PTree ι j) {P : Pin ι},
+theorem miss_le (hs : acc.Sound o ν) (hν : ∀ x, 0 ≤ ν x) : ∀ {j : ℕ} (T : PTree ι j) {P : Pin ι},
     T.Free P → 0 < massOf ν P →
-      miss (massOf ν) (first n T P) ≤ ENNReal.ofReal (blockSigma (massOf ν) n j T P)
-  | _, .leaf s, P, _, _ => (miss_leaf _ n s P).le.trans bot_le
+      miss o (first acc n T P) ≤ ENNReal.ofReal (blockSigma (massOf ν) n j T P)
+  | _, .leaf s, P, _, _ => (miss_leaf acc _ n s P).le.trans bot_le
   | _, .node l r, P, f, pos => by
-    rw [miss_node ν n hν l r f pos]
+    rw [miss_node n hs hν l r f pos]
     exact ENNReal.ofReal_le_ofReal (batch_cost (valid_condLaw ν hν (.node l r) f pos)
       (valid_prodLaw ν hν (.node l r) f pos) _).2.1
 
 /-- The correction of a block costs the screening of its windows and
 the resumption of one trial in expectation. -/
-theorem excess_node (hν : ∀ x, 0 ≤ ν x) {j : ℕ} (l r : PTree ι j) {P : Pin ι}
+theorem excess_node (hs : acc.Sound o ν) (hν : ∀ x, 0 ≤ ν x) {j : ℕ} (l r : PTree ι j) {P : Pin ι}
     (f : (PTree.node l r).Free P) (pos : 0 < massOf ν P) (a b : ℝ≥0∞) :
-    excess (massOf ν) (cost a b) (first n (.node l r) P) (correct n (.node l r) P) ≤
+    excess o (cost a b) (first acc n (.node l r) P) (correct acc n (.node l r) P) ≤
       a * (5 : ℕ) * ENNReal.ofReal (2 * sigma (condLaw (massOf ν) P (.node l r))
           (prodLaw (massOf ν) P (.node l r)) (n (j+1) + 1)) +
-        b * (firstQueries n j + firstQueries n j + (n (j+1) + 1) : ℕ) * 6 +
-      (excess (massOf ν) (cost a b) (first n l P) (correct n l P) +
-          (cost a b 2 (firstQueries n j) + cost a b 1 (n (j+1) + 1)) *
-            miss (massOf ν) (first n l P) +
+        b * (firstQueries acc n j + firstQueries acc n j + acc.wordCost (j+1) (n (j+1) + 1) : ℕ) *
+            6 +
+      (excess o (cost a b) (first acc n l P) (correct acc n l P) +
+          (cost a b 2 (firstQueries acc n j) + cost a b 1 (acc.wordCost (j+1) (n (j+1) + 1))) *
+            miss o (first acc n l P) +
         ∑ yl, ENNReal.ofReal (condLaw (massOf ν) P l yl) *
-          (excess (massOf ν) (cost a b) (first n r (l.fill yl P)) (correct n r (l.fill yl P)) +
-            cost a b 1 (n (j+1) + 1) * miss (massOf ν) (first n r (l.fill yl P)))) := by
+          (excess o (cost a b) (first acc n r (l.fill yl P)) (correct acc n r (l.fill yl P)) +
+            cost a b 1 (acc.wordCost (j+1) (n (j+1) + 1)) * miss o (first acc n r (l.fill yl P))))
+                := by
   have pq := valid_prodLaw ν hν (.node l r) f pos
   have pp := valid_condLaw ν hν (.node l r) f pos
   have d := draft_law pq (n (j+1) + 1)
   have db := delta_bounds (condLaw (massOf ν) P (.node l r)) (prodLaw (massOf ν) P (.node l r))
     (Nat.succ_pos (n (j+1))) pp.1 pq.1 pq.2
-  have hl := exact ν n hν l f.1 pos
-  have hr := fun yl h => exact ν n hν r (f.2 yl) h
-  have lhs : excess (massOf ν) (cost a b) (first n (.node l r) P) (correct n (.node l r) P) =
+  have hl := exact (n := n) hs hν l f.1 pos
+  have hr := fun yl h => exact (n := n) hs hν r (f.2 yl) h
+  have lhs : excess o (cost a b) (first acc n (.node l r) P) (correct acc n (.node l r) P) =
       ∑ t : Fin (n (j+1) + 1) → BW (j+1),
         ENNReal.ofReal (draft (prodLaw (massOf ν) P (.node l r)) t) *
           (ENNReal.ofReal (reject (condLaw (massOf ν) P (.node l r))
             (prodLaw (massOf ν) P (.node l r)) t) *
-          (correct n (.node l r) P ⟨prodLaw (massOf ν) P (.node l r),massOf ν P,
+          (correct acc n (.node l r) P ⟨prodLaw (massOf ν) P (.node l r),
             reject (condLaw (massOf ν) P (.node l r)) (prodLaw (massOf ν) P (.node l r)) t⟩).E
-              (massOf ν) fun _ r q => cost a b r q) := by
+              o fun _ r q => cost a b r q) := by
     unfold excess
-    rw [first_node,propose_law ν hν (Nat.succ_pos _) _ f pos]
+    rw [first_node,propose_law hs hν (Nat.succ_pos _) _ f pos]
     simp only [Sum.elim_inl,Sum.elim_inr,mul_zero,sum_const_zero,zero_add]
   rw [lhs]
   have cb (z : ℝ) :
-      ((screen (first n l P) (fun yl => first n r (l.fill yl P))
-        fun yl yr => test (n (j+1)) (.node l r) P
-          ⟨prodLaw (massOf ν) P (.node l r),massOf ν P,z⟩ (yl,yr)).E (massOf ν) fun s _ _ =>
-        (resume (fun rl => correct n l P rl) (fun yl => first n r (l.fill yl P))
-          (fun yl rr => correct n r (l.fill yl P) rr)
-          (fun yl yr => test (n (j+1)) (.node l r) P
-            ⟨prodLaw (massOf ν) P (.node l r),massOf ν P,z⟩ (yl,yr)) s).E (massOf ν)
+      ((screen (first acc n l P) (fun yl => first acc n r (l.fill yl P))
+        fun yl yr => test acc (n (j+1)) (.node l r) P
+          ⟨prodLaw (massOf ν) P (.node l r),z⟩ (yl,yr)).E o fun s _ _ =>
+        (resume (fun rl => correct acc n l P rl) (fun yl => first acc n r (l.fill yl P))
+          (fun yl rr => correct acc n r (l.fill yl P) rr)
+          (fun yl yr => test acc (n (j+1)) (.node l r) P
+            ⟨prodLaw (massOf ν) P (.node l r),z⟩ (yl,yr)) s).E o
               fun _ r q => cost a b r q) ≤
-      excess (massOf ν) (cost a b) (first n l P) (correct n l P) +
-          (cost a b 2 (firstQueries n j) + cost a b 1 (n (j+1) + 1)) *
-            miss (massOf ν) (first n l P) +
+      excess o (cost a b) (first acc n l P) (correct acc n l P) +
+          (cost a b 2 (firstQueries acc n j) + cost a b 1 (acc.wordCost (j+1) (n (j+1) + 1))) *
+            miss o (first acc n l P) +
         ∑ yl, ENNReal.ofReal (condLaw (massOf ν) P l yl) *
-          (excess (massOf ν) (cost a b) (first n r (l.fill yl P)) (correct n r (l.fill yl P)) +
-            cost a b 1 (n (j+1) + 1) * miss (massOf ν) (first n r (l.fill yl P))) := by
-    refine (trial_cost (massOf ν) (fun rl => correct n l P rl)
-      (fun yl rr => correct n r (l.fill yl P) rr) (additive_cost a b)
-      (κ₂ := cost a b 2 (firstQueries n j)) (κt := cost a b 1 (n (j+1) + 1))
-      (fun yl => sure_cost _ (first_sure _ n r _) a b)
-      fun yl yr => sure_cost _ (test_sure _ _ _ _ _ _) a b).trans ?_
+          (excess o (cost a b) (first acc n r (l.fill yl P)) (correct acc n r (l.fill yl P)) +
+            cost a b 1 (acc.wordCost (j+1) (n (j+1) + 1)) * miss o (first acc n r (l.fill yl P)))
+                := by
+    refine (trial_cost o (fun rl => correct acc n l P rl)
+      (fun yl rr => correct acc n r (l.fill yl P) rr) (additive_cost a b)
+      (κ₂ := cost a b 2 (firstQueries acc n j)) (κt := cost a b 1 (acc.wordCost (j+1) (n (j+1) +
+          1)))
+      (fun yl => sure_cost _ (first_sure acc _ n r _) a b)
+      fun yl yr => sure_cost _ (test_sure acc _ _ _ _ _ _) a b).trans ?_
     exact add_le_add le_rfl (hl _).le
   have pt (t : Fin (n (j+1) + 1) → BW (j+1)) :
-      (correct n (.node l r) P ⟨prodLaw (massOf ν) P (.node l r),massOf ν P,
+      (correct acc n (.node l r) P ⟨prodLaw (massOf ν) P (.node l r),
         reject (condLaw (massOf ν) P (.node l r)) (prodLaw (massOf ν) P (.node l r)) t⟩).E
-          (massOf ν) (fun _ r q => cost a b r q) ≤
+          o (fun _ r q => cost a b r q) ≤
       a * (5 : ℕ) * ∑' s : ℕ, ENNReal.ofReal (1 - delta (condLaw (massOf ν) P (.node l r))
           (prodLaw (massOf ν) P (.node l r)) (n (j+1) + 1)) ^
             (⌈1 / reject (condLaw (massOf ν) P (.node l r))
               (prodLaw (massOf ν) P (.node l r)) t⌉₊ * s^2) +
-        b * (firstQueries n j + firstQueries n j + (n (j+1) + 1) : ℕ) *
+        b * (firstQueries acc n j + firstQueries acc n j + acc.wordCost (j+1) (n (j+1) + 1) : ℕ) *
           ∑' s : ℕ, ENNReal.ofReal (1 - delta (condLaw (massOf ν) P (.node l r))
             (prodLaw (massOf ν) P (.node l r)) (n (j+1) + 1)) ^
               (⌈1 / reject (condLaw (massOf ν) P (.node l r))
@@ -191,14 +198,15 @@ theorem excess_node (hν : ∀ x, 0 ≤ ν x) {j : ℕ} (l r : PTree ι j) {P : 
               (prodLaw (massOf ν) P (.node l r)) t⌉₊ * (2*s+1) : ℕ) : ℝ≥0∞) +
         (ENNReal.ofReal (delta (condLaw (massOf ν) P (.node l r))
           (prodLaw (massOf ν) P (.node l r)) (n (j+1) + 1)))⁻¹ *
-          (excess (massOf ν) (cost a b) (first n l P) (correct n l P) +
-              (cost a b 2 (firstQueries n j) + cost a b 1 (n (j+1) + 1)) *
-                miss (massOf ν) (first n l P) +
+          (excess o (cost a b) (first acc n l P) (correct acc n l P) +
+              (cost a b 2 (firstQueries acc n j) + cost a b 1 (acc.wordCost (j+1) (n (j+1) + 1))) *
+                miss o (first acc n l P) +
             ∑ yl, ENNReal.ofReal (condLaw (massOf ν) P l yl) *
-              (excess (massOf ν) (cost a b) (first n r (l.fill yl P))
-                  (correct n r (l.fill yl P)) +
-                cost a b 1 (n (j+1) + 1) * miss (massOf ν) (first n r (l.fill yl P)))) := by
-    have e := retry_cost (massOf ν) (node_trial hν l r f pos hl hr
+              (excess o (cost a b) (first acc n r (l.fill yl P))
+                  (correct acc n r (l.fill yl P)) +
+                cost a b 1 (acc.wordCost (j+1) (n (j+1) + 1)) * miss o (first acc n r (l.fill yl
+                    P)))) := by
+    have e := retry_cost o (node_trial hs hν l r f pos hl hr
       (reject (condLaw (massOf ν) P (.node l r)) (prodLaw (massOf ν) P (.node l r)) t)) a b
       ⌈1 / reject (condLaw (massOf ν) P (.node l r)) (prodLaw (massOf ν) P (.node l r)) t⌉₊
     rw [one_sub_ofReal db.2] at e

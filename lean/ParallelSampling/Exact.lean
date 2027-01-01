@@ -41,45 +41,47 @@ theorem sure_cost {Q α : Type} (o : Q → ℝ) {m : Prog Q α} {R C : ℕ}
   (h.le o (g := fun _ _ _ => cost a b R C) fun _ _ _ c =>
     (additive_cost a b).mono c.1 c.2).trans (E_const_le o m _)
 
-variable {ι : Type} [Fintype ι] (ν : Word ι → ℝ) (n : ℕ → ℕ)
+variable {ι Q : Type} [Fintype ι] (acc : Access ι Q) (o : Q → ℝ) (ν : Word ι → ℝ) (n : ℕ → ℕ)
 
 /-- The sampler returns the conditional law of the block. -/
 def Exact {j : ℕ} (T : PTree ι j) (P : Pin ι) : Prop :=
-  ∀ F : BW j → ℝ≥0∞, (sample n T P).E (massOf ν) (fun y _ _ => F y) =
+  ∀ F : BW j → ℝ≥0∞, (sample acc n T P).E o (fun y _ _ => F y) =
     ∑ y, ENNReal.ofReal (condLaw (massOf ν) P T y) * F y
 
-theorem exact_leaf (hν : ∀ x, 0 ≤ ν x) {s : ι} {P : Pin ι} (f : P s = none)
-    (pos : 0 < massOf ν P) : Exact ν n (.leaf s) P := by
+variable {acc o ν n}
+
+theorem exact_leaf (hs : acc.Sound o ν) (hν : ∀ x, 0 ≤ ν x) {s : ι} {P : Pin ι}
+    (f : P s = none) (pos : 0 < massOf ν P) : Exact acc o ν n (.leaf s) P := by
   intro F
   rw [sample,E_finish]
-  exact (single_law ν hν f pos _).trans rfl
+  exact (single_law hs hν f pos _).trans rfl
 
 section Node
-variable {ν n} (hν : ∀ x, 0 ≤ ν x) {j : ℕ} (l r : PTree ι j) {P : Pin ι}
-  (f : (PTree.node l r).Free P) (pos : 0 < massOf ν P) (hl : Exact ν n l P)
-  (hr : ∀ yl, 0 < massOf ν (l.fill yl P) → Exact ν n r (l.fill yl P))
-include hν f pos hl hr
+variable (hs : acc.Sound o ν) (hν : ∀ x, 0 ≤ ν x) {j : ℕ} (l r : PTree ι j) {P : Pin ι}
+  (f : (PTree.node l r).Free P) (pos : 0 < massOf ν P) (hl : Exact acc o ν n l P)
+  (hr : ∀ yl, 0 < massOf ν (l.fill yl P) → Exact acc o ν n r (l.fill yl P))
+include hs hν f pos hl hr
 
 /-- A correction trial of a block: its candidate has the target law and
 is kept with the acceptance probability of the full trial. -/
 theorem node_trial (z : ℝ) :
-    Trial (massOf ν)
-      (screen (first n l P) (fun yl => first n r (l.fill yl P))
-        fun yl yr => test (n (j+1)) (.node l r) P
-          ⟨prodLaw (massOf ν) P (.node l r),massOf ν P,z⟩ (yl,yr))
-      (resume (fun rl => correct n l P rl) (fun yl => first n r (l.fill yl P))
-        (fun yl rr => correct n r (l.fill yl P) rr)
-        fun yl yr => test (n (j+1)) (.node l r) P
-          ⟨prodLaw (massOf ν) P (.node l r),massOf ν P,z⟩ (yl,yr))
+    Trial o
+      (screen (first acc n l P) (fun yl => first acc n r (l.fill yl P))
+        fun yl yr => test acc (n (j+1)) (.node l r) P
+          ⟨prodLaw (massOf ν) P (.node l r),z⟩ (yl,yr))
+      (resume (fun rl => correct acc n l P rl) (fun yl => first acc n r (l.fill yl P))
+        (fun yl rr => correct acc n r (l.fill yl P) rr)
+        fun yl yr => test acc (n (j+1)) (.node l r) P
+          ⟨prodLaw (massOf ν) P (.node l r),z⟩ (yl,yr))
       (fun y => ENNReal.ofReal (condLaw (massOf ν) P (.node l r) y *
         keep (condLaw (massOf ν) P (.node l r)) (prodLaw (massOf ν) P (.node l r)) (n (j+1)) y))
       (ENNReal.ofReal (1 - delta (condLaw (massOf ν) P (.node l r))
         (prodLaw (massOf ν) P (.node l r)) (n (j+1) + 1)))
-      5 (firstQueries n j + firstQueries n j + (n (j+1) + 1)) where
-  mass := screen_mass _ (first_mass _ n l P) (fun _ => first_mass _ n r _)
-    fun _ _ => test_mass _ _ _ _ _ _
-  sure := (screen_sure _ (first_sure _ n l P) (fun _ => first_sure _ n r _)
-    fun _ _ => test_sure _ _ _ _ _ _).mono _ fun _ _ _ h => ⟨by omega,h.2⟩
+      5 (firstQueries acc n j + firstQueries acc n j + acc.wordCost (j+1) (n (j+1) + 1)) where
+  mass := screen_mass _ (first_mass acc _ n l P) (fun _ => first_mass acc _ n r _)
+    fun _ _ => test_mass acc _ _ _ _ _ _
+  sure := (screen_sure _ (first_sure acc _ n l P) (fun _ => first_sure acc _ n r _)
+    fun _ _ => test_sure acc _ _ _ _ _ _).mono _ fun _ _ _ h => ⟨by omega,h.2⟩
   law := fun G => by
     have pq := valid_prodLaw ν hν (.node l r) f pos
     have pp := valid_condLaw ν hν (.node l r) f pos
@@ -87,9 +89,9 @@ theorem node_trial (z : ℝ) :
     rw [trial_law]
     refine (hl _).trans ?_
     have e (yl : BW j) : ENNReal.ofReal (condLaw (massOf ν) P l yl) *
-        (finish (first n r (l.fill yl P)) fun rr => correct n r (l.fill yl P) rr).E (massOf ν)
-          (fun yr _ _ => (test (n (j+1)) (.node l r) P
-            ⟨prodLaw (massOf ν) P (.node l r),massOf ν P,z⟩ (yl,yr)).E (massOf ν)
+        (finish (first acc n r (l.fill yl P)) fun rr => correct acc n r (l.fill yl P) rr).E o
+          (fun yr _ _ => (test acc (n (j+1)) (.node l r) P
+            ⟨prodLaw (massOf ν) P (.node l r),z⟩ (yl,yr)).E o
               fun res _ _ => G res) =
         ∑ yr : BW j, ENNReal.ofReal (condLaw (massOf ν) P (.node l r) (yl,yr)) *
           (ENNReal.ofReal (keep (condLaw (massOf ν) P (.node l r))
@@ -103,7 +105,7 @@ theorem node_trial (z : ℝ) :
         rw [← mul_assoc,← ENNReal.ofReal_mul ((valid_condLaw ν hν l f.1 pos).1 yl)]
         exact congrArg₂ (· * ·)
           (congrArg ENNReal.ofReal (condLaw_node ν hν l r f (yl,yr)).symm)
-          (test_law ν hν _ _ f pos z _ G)
+          (test_law hs hν _ _ f pos z _ G)
       · have z0 : condLaw (massOf ν) P l yl = 0 := by
           unfold condLaw
           rw [le_antisymm (not_lt.mp h) (mass_nonneg ν hν _),zero_div]
@@ -142,7 +144,7 @@ theorem node_trial (z : ℝ) :
       exact sum_congr rfl fun y _ => (ENNReal.ofReal_mul (pp.1 y)).symm
 
 /-- A block is sampled exactly if its halves are. -/
-theorem exact_node : Exact ν n (.node l r) P := by
+theorem exact_node : Exact acc o ν n (.node l r) P := by
   intro F
   have pq := valid_prodLaw ν hν (.node l r) f pos
   have pp := valid_condLaw ν hν (.node l r) f pos
@@ -153,14 +155,14 @@ theorem exact_node : Exact ν n (.node l r) P := by
   have kn (y : BW (j+1)) : 0 ≤ condLaw (massOf ν) P (.node l r) y *
       keep (condLaw (massOf ν) P (.node l r)) (prodLaw (massOf ν) P (.node l r)) (n (j+1)) y :=
     mul_nonneg (pp.1 y) (keep_bounds pp pq _ y).1
-  rw [sample,E_finish,first_node,propose_law ν hν (Nat.succ_pos _) _ f pos]
+  rw [sample,E_finish,first_node,propose_law hs hν (Nat.succ_pos _) _ f pos]
   simp only [Sum.elim_inl,Sum.elim_inr]
   have corr (t : Fin (n (j+1) + 1) → BW (j+1)) :
       ENNReal.ofReal (reject (condLaw (massOf ν) P (.node l r))
         (prodLaw (massOf ν) P (.node l r)) t) *
-        (correct n (.node l r) P ⟨prodLaw (massOf ν) P (.node l r),massOf ν P,
+        (correct acc n (.node l r) P ⟨prodLaw (massOf ν) P (.node l r),
           reject (condLaw (massOf ν) P (.node l r)) (prodLaw (massOf ν) P (.node l r)) t⟩).E
-            (massOf ν) (fun y _ _ => F y) =
+            o (fun y _ _ => F y) =
       ENNReal.ofReal (reject (condLaw (massOf ν) P (.node l r))
         (prodLaw (massOf ν) P (.node l r)) t) *
         ((ENNReal.ofReal (delta (condLaw (massOf ν) P (.node l r))
@@ -174,7 +176,7 @@ theorem exact_node : Exact ν n (.node l r) P := by
       have K1 : 1 ≤ ⌈1 / reject (condLaw (massOf ν) P (.node l r))
           (prodLaw (massOf ν) P (.node l r)) t⌉₊ :=
         Nat.one_le_iff_ne_zero.mpr (Nat.ceil_pos.mpr (by positivity)).ne'
-      have e := retry_law (massOf ν) (node_trial hν l r f pos hl hr
+      have e := retry_law o (node_trial hs hν l r f pos hl hr
         (reject (condLaw (massOf ν) P (.node l r)) (prodLaw (massOf ν) P (.node l r)) t)) K1 F
       rw [one_sub_ofReal db.2] at e
       exact e
@@ -218,10 +220,10 @@ theorem exact_node : Exact ν n (.node l r) P := by
 end Node
 
 /-- Every block is sampled from its conditional law given the pattern. -/
-theorem exact (hν : ∀ x, 0 ≤ ν x) : ∀ {j : ℕ} (T : PTree ι j) {P : Pin ι},
-    T.Free P → 0 < massOf ν P → Exact ν n T P
-  | _, .leaf _, _, f, pos => exact_leaf ν n hν f pos
+theorem exact (hs : acc.Sound o ν) (hν : ∀ x, 0 ≤ ν x) : ∀ {j : ℕ} (T : PTree ι j) {P : Pin ι},
+    T.Free P → 0 < massOf ν P → Exact acc o ν n T P
+  | _, .leaf _, _, f, pos => exact_leaf hs hν f pos
   | _, .node l r, _, f, pos =>
-    exact_node hν l r f pos (exact hν l f.1 pos) fun yl h => exact hν r (f.2 yl) h
+    exact_node hs hν l r f pos (exact hs hν l f.1 pos) fun yl h => exact hs hν r (f.2 yl) h
 
 end ParallelSampling.Upper

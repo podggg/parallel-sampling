@@ -164,7 +164,7 @@ end Scores
 theorem pmf_sum {α : Type} [Fintype α] (p : PMF α) (c : ℝ≥0∞) : ∑ a, p a * c = c := by
   rw [← sum_mul,(tsum_fintype fun a => p a).symm.trans p.tsum_coe,one_mul]
 
-variable {ι : Type}
+variable {ι Q : Type}
 
 theorem view_mem {Q : Type} (o : Q → ℝ) {S : Finset Q} {x : Q} (h : x ∈ S) :
     view o S x = o x := by
@@ -175,43 +175,12 @@ theorem siteLaw_view (o : Pin ι → ℝ) (P : Pin ι) {S : Finset (Pin ι)} {s 
   funext b
   simp [siteLaw,view,hP,hs]
 
-theorem prodLaw_view (o : Pin ι → ℝ) (P : Pin ι) {S : Finset (Pin ι)} (hP : P ∈ S) :
-    ∀ {j : ℕ} (T : PTree ι j), (∀ s ∈ T.sites, Function.update P s (some true) ∈ S) →
-      prodLaw (view o S) P T = prodLaw o P T
-  | _, .leaf s, h => siteLaw_view o P hP (h s (by simp [PTree.sites]))
-  | _, .node l r, h => by
-    funext y
-    change prodLaw (view o S) P l y.1 * prodLaw (view o S) P r y.2 =
-      prodLaw o P l y.1 * prodLaw o P r y.2
-    rw [prodLaw_view o P hP l fun s hs => h s (by simp [PTree.sites,hs]),
-      prodLaw_view o P hP r fun s hs => h s (by simp [PTree.sites,hs])]
-
-theorem prodLaw_ones (o : Pin ι → ℝ) (P : Pin ι) {j : ℕ} (T : PTree ι j) :
-    prodLaw (view o (ones P T)) P T = prodLaw o P T :=
-  prodLaw_view o P (mem_insert_self _ _) T fun _ hs =>
-    mem_insert_of_mem (mem_image_of_mem _ hs)
-
-theorem siteLaw_ones (o : Pin ι → ℝ) (P : Pin ι) (s : ι) :
-    siteLaw (view o (ones P (.leaf s))) P s = siteLaw o P s :=
-  prodLaw_ones o P (.leaf s)
-
 theorem mem_ones_self (P : Pin ι) {j : ℕ} (T : PTree ι j) : P ∈ ones P T :=
   mem_insert_self _ _
 
 theorem mem_ones_site (P : Pin ι) {j : ℕ} (T : PTree ι j) {s : ι} (hs : s ∈ T.sites) :
     Function.update P s (some true) ∈ ones P T :=
   mem_insert_of_mem (mem_image_of_mem _ hs)
-
-theorem asked_card {j m : ℕ} (T : PTree ι j) (P : Pin ι) (t : Fin m → BW j) :
-    (asked T P t).card ≤ m :=
-  card_image_le.trans (by simp)
-
-/-- At an asked pin the reply is the true mass. -/
-theorem seen_asked (o : Pin ι → ℝ) {j m : ℕ} (T : PTree ι j) (P : Pin ι) (t : Fin m → BW j)
-    (i : Fin m) : seen (view o (asked T P t)) (o P) T P (t i) = condLaw o P T (t i) := by
-  unfold seen asked
-  rw [view_mem _ (mem_image_of_mem _ (mem_univ i))]
-  rfl
 
 theorem sites_card : ∀ {j : ℕ} (T : PTree ι j), T.sites.card ≤ 2^j
   | _, .leaf s => by simp [PTree.sites]
@@ -226,105 +195,173 @@ theorem sites_card : ∀ {j : ℕ} (T : PTree ι j), T.sites.card ≤ 2^j
 theorem ones_card (P : Pin ι) {j : ℕ} (T : PTree ι j) : (ones P T).card ≤ 2^j + 1 :=
   (card_insert_le _ _).trans (Nat.succ_le_succ (card_image_le.trans (sites_card T)))
 
+theorem prodOf_congr {σ σ' : ι → Bool → ℝ} : ∀ {j : ℕ} (T : PTree ι j),
+    (∀ s ∈ T.sites, σ s = σ' s) → prodOf σ T = prodOf σ' T
+  | _, .leaf s, h => h s (by simp [PTree.sites])
+  | _, .node l r, h => by
+    funext y
+    change prodOf σ l y.1 * prodOf σ r y.2 = prodOf σ' l y.1 * prodOf σ' r y.2
+    rw [prodOf_congr l fun s hs => h s (by simp [PTree.sites,hs]),
+      prodOf_congr r fun s hs => h s (by simp [PTree.sites,hs])]
+
+theorem prodOf_siteLaw (o : Pin ι → ℝ) (P : Pin ι) : ∀ {j : ℕ} (T : PTree ι j),
+    prodOf (siteLaw o P) T = prodLaw o P T
+  | _, .leaf _ => rfl
+  | _, .node l r => by
+    funext y
+    change prodOf (siteLaw o P) l y.1 * prodOf (siteLaw o P) r y.2 =
+      prodLaw o P l y.1 * prodLaw o P r y.2
+    rw [prodOf_siteLaw o P l,prodOf_siteLaw o P r]
+
+/-- Access by the masses of pins. The one-site laws of a block take one
+pin per site, and each word takes one pin. The pattern itself is asked
+in both rounds. -/
+def pinAccess : Access ι (Pin ι) where
+  sites T P := ones P T
+  site rep P s := siteLaw rep P s
+  words T P t := insert P (univ.image fun i => T.fill (t i) P)
+  word rep T P y := condLaw rep P T y
+  siteCost j := 2^j + 1
+  wordCost _ m := m + 1
+  site_card T P := ones_card P T
+  word_card _ _ _ := (card_insert_le _ _).trans
+    (Nat.succ_le_succ (card_image_le.trans (by simp)))
+
+theorem pin_site (o : Pin ι → ℝ) {j : ℕ} (T : PTree ι j) (P : Pin ι) {s : ι}
+    (hs : s ∈ T.sites) :
+    pinAccess.site (view o (pinAccess.sites T P)) P s = siteLaw o P s :=
+  siteLaw_view o P (mem_ones_self P T) (mem_ones_site P T hs)
+
+theorem pin_word (o : Pin ι → ℝ) {j m : ℕ} (T : PTree ι j) (P : Pin ι) (t : Fin m → BW j)
+    (i : Fin m) :
+    pinAccess.word (view o (pinAccess.words T P t)) T P (t i) = condLaw o P T (t i) := by
+  change view o (insert P (univ.image fun i => T.fill (t i) P)) (T.fill (t i) P) /
+    view o (insert P (univ.image fun i => T.fill (t i) P)) P = o (T.fill (t i) P) / o P
+  rw [view_mem _ (mem_insert_of_mem (mem_image_of_mem _ (mem_univ i))),
+    view_mem _ (mem_insert_self _ _)]
+
 section Structure
-variable (o : Pin ι → ℝ)
+variable (acc : Access ι Q) (o : Q → ℝ)
 
 theorem first_leaf (n : ℕ → ℕ) (s : ι) (P : Pin ι) :
-    first n (.leaf s) P = single s P := rfl
+    first acc n (.leaf s) P = single acc s P := rfl
 
 theorem first_node (n : ℕ → ℕ) {j : ℕ} (l r : PTree ι j) (P : Pin ι) :
-    first n (.node l r) P = propose (n (j+1) + 1) (.node l r) P := rfl
+    first acc n (.node l r) P = propose acc (n (j+1) + 1) (.node l r) P := rfl
 
-theorem single_mass (s : ι) (P : Pin ι) : (single s P).E o (fun _ _ _ => 1) = 1 := by
+theorem single_mass (s : ι) (P : Pin ι) : (single acc s P).E o (fun _ _ _ => 1) = 1 := by
   simp only [single,E_bind,E_ask,E_draw,E_pure,shift_free,pmf_sum]
 
 theorem propose_mass (m : ℕ) {j : ℕ} (T : PTree ι j) (P : Pin ι) :
-    (propose m T P).E o (fun _ _ _ => 1) = 1 := by
+    (propose acc m T P).E o (fun _ _ _ => 1) = 1 := by
   simp only [propose,E_bind,E_ask,E_draw,E_pure,shift_free,pmf_sum]
 
 theorem first_mass (n : ℕ → ℕ) : ∀ {j : ℕ} (T : PTree ι j) (P : Pin ι),
-    (first n T P).E o (fun _ _ _ => 1) = 1
-  | _, .leaf s, P => single_mass o s P
-  | _, .node _ _, P => propose_mass o _ _ P
+    (first acc n T P).E o (fun _ _ _ => 1) = 1
+  | _, .leaf s, P => single_mass acc o s P
+  | _, .node _ _, P => propose_mass acc o _ _ P
 
 theorem test_mass (m : ℕ) {j : ℕ} (T : PTree ι j) (P : Pin ι) (st : Rej j) (y : BW j) :
-    (test m T P st y).E o (fun _ _ _ => 1) = 1 := by
+    (test acc m T P st y).E o (fun _ _ _ => 1) = 1 := by
   simp only [test,parentTest,E_bind,E_ask,E_draw,E_pure,shift_free,pmf_sum]
 
-theorem single_sure (s : ι) (P : Pin ι) : Sure o (single s P) fun _ r q => r ≤ 1 ∧ q ≤ 2 := by
-  refine sure_bind o (ψ := fun _ r q => r = 1 ∧ q ≤ 2)
-    (sure_ask o ⟨rfl,ones_card P (.leaf s)⟩) fun rep r q h => ?_
+theorem single_sure (s : ι) (P : Pin ι) :
+    Sure o (single acc s P) fun _ r q => r ≤ 1 ∧ q ≤ acc.siteCost 0 := by
+  refine sure_bind o (ψ := fun _ r q => r = 1 ∧ q ≤ acc.siteCost 0)
+    (sure_ask o ⟨rfl,acc.site_card (.leaf s) P⟩) fun rep r q h => ?_
   refine sure_bind o (ψ := fun _ r q => r = 0 ∧ q = 0)
     (sure_draw o fun _ _ => ⟨rfl,rfl⟩) fun b r' q' h' => ?_
   exact sure_pure o (by omega)
 
 theorem propose_sure (m : ℕ) {j : ℕ} (T : PTree ι j) (P : Pin ι) :
-    Sure o (propose m T P) fun _ r q => r ≤ 2 ∧ q ≤ 2^j + 1 + m := by
-  refine sure_bind o (ψ := fun _ r q => r = 1 ∧ q ≤ 2^j + 1)
-    (sure_ask o ⟨rfl,ones_card P T⟩) fun rep r q h => ?_
+    Sure o (propose acc m T P) fun _ r q =>
+      r ≤ 2 ∧ q ≤ acc.siteCost j + acc.wordCost j m := by
+  refine sure_bind o (ψ := fun _ r q => r = 1 ∧ q ≤ acc.siteCost j)
+    (sure_ask o ⟨rfl,acc.site_card T P⟩) fun rep r q h => ?_
   refine sure_bind o (ψ := fun _ r q => r = 0 ∧ q = 0)
     (sure_draw o fun _ _ => ⟨rfl,rfl⟩) fun t r' q' h' => ?_
-  refine sure_bind o (ψ := fun _ r q => r = 1 ∧ q ≤ m)
-    (sure_ask o ⟨rfl,asked_card T P t⟩) fun rep' r'' q'' h'' => ?_
+  refine sure_bind o (ψ := fun _ r q => r = 1 ∧ q ≤ acc.wordCost j m)
+    (sure_ask o ⟨rfl,acc.word_card T P t⟩) fun rep' r'' q'' h'' => ?_
   refine sure_bind o (ψ := fun _ r q => r = 0 ∧ q = 0)
     (sure_draw o fun _ _ => ⟨rfl,rfl⟩) fun c r₃ q₃ h₃ => ?_
   exact sure_pure o (by omega)
 
-/-- Rounds and queries of a first phase at level j. -/
-def firstQueries (n : ℕ → ℕ) (j : ℕ) : ℕ := 2^j + 1 + (n j + 1)
+/-- The queries of a first phase at level j. -/
+def firstQueries (n : ℕ → ℕ) (j : ℕ) : ℕ := acc.siteCost j + acc.wordCost j (n j + 1)
 
 theorem first_sure (n : ℕ → ℕ) : ∀ {j : ℕ} (T : PTree ι j) (P : Pin ι),
-    Sure o (first n T P) fun _ r q => r ≤ 2 ∧ q ≤ firstQueries n j
-  | _, .leaf s, P => (single_sure o s P).mono o fun _ r q h => by
+    Sure o (first acc n T P) fun _ r q => r ≤ 2 ∧ q ≤ firstQueries acc n j
+  | _, .leaf s, P => (single_sure acc o s P).mono o fun _ r q h => by
       unfold firstQueries
       omega
-  | _, .node l r, P => propose_sure o _ _ P
+  | _, .node l r, P => propose_sure acc o _ _ P
 
 theorem test_sure (m : ℕ) {j : ℕ} (T : PTree ι j) (P : Pin ι) (st : Rej j) (y : BW j) :
-    Sure o (test m T P st y) fun _ r q => r ≤ 1 ∧ q ≤ m + 1 := by
-  refine sure_bind o (ψ := fun _ r q => r = 1 ∧ q ≤ m + 1) ?_ fun ok r q h =>
+    Sure o (test acc m T P st y) fun _ r q => r ≤ 1 ∧ q ≤ acc.wordCost j (m + 1) := by
+  refine sure_bind o (ψ := fun _ r q => r = 1 ∧ q ≤ acc.wordCost j (m + 1)) ?_ fun ok r q h =>
     sure_pure o (by omega)
   refine sure_bind o (ψ := fun _ r q => r = 0 ∧ q = 0)
     (sure_draw o fun _ _ => ⟨rfl,rfl⟩) fun v r q h => ?_
-  refine sure_bind o (ψ := fun _ r q => r = 1 ∧ q ≤ m + 1)
-    (sure_ask o ⟨rfl,asked_card T P _⟩) fun rep r' q' h' => ?_
+  refine sure_bind o (ψ := fun _ r q => r = 1 ∧ q ≤ acc.wordCost j (m + 1))
+    (sure_ask o ⟨rfl,acc.word_card T P _⟩) fun rep r' q' h' => ?_
   exact sure_draw o fun _ _ => by omega
 
 end Structure
 
 section Oracle
-variable [Fintype ι] (ν : Word ι → ℝ)
+variable [Fintype ι] (acc : Access ι Q) (o : Q → ℝ) (ν : Word ι → ℝ)
+
+/-- The replies of the oracle give the one-site laws and the conditional
+masses of ν wherever the pattern has positive mass. -/
+structure Access.Sound : Prop where
+  site : ∀ {j : ℕ} (T : PTree ι j) {P : Pin ι}, T.Free P → 0 < massOf ν P → ∀ s ∈ T.sites,
+    acc.site (view o (acc.sites T P)) P s = siteLaw (massOf ν) P s
+  word : ∀ {j m : ℕ} (T : PTree ι j) {P : Pin ι} (t : Fin m → BW j), T.Free P →
+    0 < massOf ν P → ∀ i,
+      acc.word (view o (acc.words T P t)) T P (t i) = condLaw (massOf ν) P T (t i)
+
+/-- The masses of pins are a sound access to their law. -/
+theorem pin_sound : (pinAccess : Access ι (Pin ι)).Sound (massOf ν) ν :=
+  ⟨fun T _ _ _ _ hs => pin_site _ T _ hs,fun T _ t _ _ i => pin_word _ T _ t i⟩
+
+variable {acc o ν}
+
+theorem Access.Sound.prod (hs : acc.Sound o ν) {j : ℕ} (T : PTree ι j) {P : Pin ι}
+    (f : T.Free P) (pos : 0 < massOf ν P) :
+    prodOf (acc.site (view o (acc.sites T P)) P) T = prodLaw (massOf ν) P T :=
+  (prodOf_congr T (hs.site T f pos)).trans (prodOf_siteLaw _ P T)
 
 /-- A single site is sampled from its conditional law. -/
-theorem single_law (hν : ∀ x, 0 ≤ ν x) {s : ι} {P : Pin ι} (f : P s = none)
-    (pos : 0 < massOf ν P) (g : Bool ⊕ Rej 0 → ℝ≥0∞) :
-    (single s P).E (massOf ν) (fun x _ _ => g x) =
+theorem single_law (hs : acc.Sound o ν) (hν : ∀ x, 0 ≤ ν x) {s : ι} {P : Pin ι}
+    (f : P s = none) (pos : 0 < massOf ν P) (g : Bool ⊕ Rej 0 → ℝ≥0∞) :
+    (single acc s P).E o (fun x _ _ => g x) =
       ∑ b : Bool, ENNReal.ofReal (massOf ν (Function.update P s (some b)) / massOf ν P) *
         g (.inl b) := by
   simp only [single,E_bind,E_ask,E_draw,E_pure,shift_free]
-  rw [siteLaw_ones]
+  rw [hs.site (.leaf s) f pos s (by simp [PTree.sites])]
   refine sum_congr rfl fun b _ => ?_
   rw [ofWeights_apply (valid_siteLaw ν hν f pos),siteLaw_eq ν f pos]
 
 /-- The first phase answers with a draft, or rejects and records the
 laws of the block. -/
-theorem propose_law (hν : ∀ x, 0 ≤ ν x) {m : ℕ} (hm : 0 < m) {j : ℕ} (T : PTree ι j)
-    {P : Pin ι} (f : T.Free P) (pos : 0 < massOf ν P) (g : BW j ⊕ Rej j → ℝ≥0∞) :
-    (propose m T P).E (massOf ν) (fun x _ _ => g x) =
+theorem propose_law (hs : acc.Sound o ν) (hν : ∀ x, 0 ≤ ν x) {m : ℕ} (hm : 0 < m) {j : ℕ}
+    (T : PTree ι j) {P : Pin ι} (f : T.Free P) (pos : 0 < massOf ν P)
+    (g : BW j ⊕ Rej j → ℝ≥0∞) :
+    (propose acc m T P).E o (fun x _ _ => g x) =
       ∑ t : Fin m → BW j, ENNReal.ofReal (draft (prodLaw (massOf ν) P T) t) *
         ((∑ i, ENNReal.ofReal (fast (condLaw (massOf ν) P T) (prodLaw (massOf ν) P T) t i) *
             g (.inl (t i))) +
           ENNReal.ofReal (reject (condLaw (massOf ν) P T) (prodLaw (massOf ν) P T) t) *
-            g (.inr ⟨prodLaw (massOf ν) P T,massOf ν P,
+            g (.inr ⟨prodLaw (massOf ν) P T,
               reject (condLaw (massOf ν) P T) (prodLaw (massOf ν) P T) t⟩)) := by
   have pq := valid_prodLaw ν hν T f pos
   have pp := valid_condLaw ν hν T f pos
   simp only [propose,E_bind,E_ask,E_draw,E_pure,shift_free]
-  rw [prodLaw_ones,view_mem (massOf ν) (mem_ones_self P T)]
+  rw [hs.prod T f pos]
   refine sum_congr rfl fun t _ => ?_
   rw [ofWeights_apply (draft_law pq m)]
   congr 1
-  have e := seen_asked (massOf ν) T P t
+  have e := hs.word T t f pos
   rw [choice_congr (p' := condLaw (massOf ν) P T) e,
     reject_congr (p' := condLaw (massOf ν) P T) e,Fintype.sum_option,add_comm]
   simp only [ofWeights_apply (valid_choice hm pp.1 pq.1 t),choice,Option.elim_none,
@@ -332,17 +369,17 @@ theorem propose_law (hν : ∀ x, 0 ≤ ν x) {m : ℕ} (hm : 0 < m) {j : ℕ} (
 
 /-- The test keeps a candidate with the acceptance probability of the
 full trial. -/
-theorem test_law (hν : ∀ x, 0 ≤ ν x) (m : ℕ) {j : ℕ} (T : PTree ι j) {P : Pin ι}
-    (f : T.Free P) (pos : 0 < massOf ν P) (z : ℝ) (y : BW j) (G : Option (BW j) → ℝ≥0∞) :
-    (test m T P ⟨prodLaw (massOf ν) P T,massOf ν P,z⟩ y).E (massOf ν) (fun res _ _ => G res) =
+theorem test_law (hs : acc.Sound o ν) (hν : ∀ x, 0 ≤ ν x) (m : ℕ) {j : ℕ} (T : PTree ι j)
+    {P : Pin ι} (f : T.Free P) (pos : 0 < massOf ν P) (z : ℝ) (y : BW j)
+    (G : Option (BW j) → ℝ≥0∞) :
+    (test acc m T P ⟨prodLaw (massOf ν) P T,z⟩ y).E o (fun res _ _ => G res) =
       ENNReal.ofReal (keep (condLaw (massOf ν) P T) (prodLaw (massOf ν) P T) m y) * G (some y) +
         ENNReal.ofReal (1 - keep (condLaw (massOf ν) P T) (prodLaw (massOf ν) P T) m y) *
           G none := by
   have pq := valid_prodLaw ν hν T f pos
   have pp := valid_condLaw ν hν T f pos
   have d := draft_law pq m
-  have lhs : (test m T P ⟨prodLaw (massOf ν) P T,massOf ν P,z⟩ y).E (massOf ν)
-      (fun res _ _ => G res) =
+  have lhs : (test acc m T P ⟨prodLaw (massOf ν) P T,z⟩ y).E o (fun res _ _ => G res) =
       ∑ v : Fin m → BW j, ENNReal.ofReal (draft (prodLaw (massOf ν) P T) v) *
         (ENNReal.ofReal (accept (condLaw (massOf ν) P T) (prodLaw (massOf ν) P T)
             (Fin.cons (α := fun _ => BW j) y v)) * G (some y) +
@@ -352,7 +389,7 @@ theorem test_law (hν : ∀ x, 0 ≤ ν x) (m : ℕ) {j : ℕ} (T : PTree ι j) 
     refine sum_congr rfl fun v _ => ?_
     rw [ofWeights_apply d]
     congr 1
-    have e := seen_asked (massOf ν) T P (Fin.cons (α := fun _ => BW j) y v)
+    have e := hs.word T (Fin.cons (α := fun _ => BW j) y v) f pos
     have b := accept_bounds pp.1 pq.1 (Fin.cons (α := fun _ => BW j) y v)
     rw [accept_congr (p' := condLaw (massOf ν) P T) e,Fintype.sum_bool]
     simp [ofWeights_apply (valid_coin b.1 b.2),coin]

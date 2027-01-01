@@ -102,18 +102,18 @@ theorem root_sum (π : Equiv.Perm (Fin (2^L))) (G : Pin (Fin (2^L)) → ℝ≥0�
   symm
   exact Fintype.sum_bijective _ bij _ _ fun x => (congrArg G (root_fill π x)).symm
 
-variable (ν : Word (Fin (2^L)) → ℝ)
+variable {Q : Type} (acc : Access (Fin (2^L)) Q) (o : Q → ℝ) (ν : Word (Fin (2^L)) → ℝ)
 
 /-- If every top block is sampled from its law, the sampler returns ν. -/
 theorem sampler_law (hν : Valid ν) (n : ℕ → ℕ)
     (h : ∀ (π : Equiv.Perm (Fin (2^L))) (F : BW L → ℝ≥0∞),
-      (sample n (block (order π) L 0) (fun _ => none)).E (massOf ν) (fun y _ _ => F y) =
+      (sample acc n (block (order π) L 0) (fun _ => none)).E o (fun y _ _ => F y) =
         ∑ y, ENNReal.ofReal (condLaw (massOf ν) (fun _ => none) (block (order π) L 0) y) * F y)
     (F : Word (Fin (2^L)) → ℝ≥0∞) :
-    (sampler L n).E (massOf ν) (fun x _ _ => F x) = ∑ x, ENNReal.ofReal (ν x) * F x := by
+    (sampler acc n).E o (fun x _ _ => F x) = ∑ x, ENNReal.ofReal (ν x) * F x := by
   have one : massOf ν (fun _ => none) = 1 := mass_none (by convert hν)
   have inner (π : Equiv.Perm (Fin (2^L))) :
-      (sample n (block (order π) L 0) (fun _ => none)).E (massOf ν)
+      (sample acc n (block (order π) L 0) (fun _ => none)).E o
         (fun y _ _ => F (wordOf ((block (order π) L 0).fill y fun _ => none))) =
       ∑ x, ENNReal.ofReal (ν x) * F x := by
     refine (h π fun y => F (wordOf ((block (order π) L 0).fill y fun _ => none))).trans ?_
@@ -128,17 +128,17 @@ theorem sampler_law (hν : Valid ν) (n : ℕ → ℕ)
 /-- The cost of the sampler is the average cost over the orders. -/
 theorem sampler_cost (n : ℕ → ℕ) (κ : ℕ → ℕ → ℝ≥0∞) (b : Equiv.Perm (Fin (2^L)) → ℝ)
     (hb : ∀ π, 0 ≤ b π)
-    (h : ∀ π, (sample n (block (order π) L 0) (fun _ => none)).E (massOf ν)
+    (h : ∀ π, (sample acc n (block (order π) L 0) (fun _ => none)).E o
       (fun _ r q => κ r q) ≤ ENNReal.ofReal (b π)) :
-    (sampler L n).E (massOf ν) (fun _ r q => κ r q) ≤
+    (sampler acc n).E o (fun _ r q => κ r q) ≤
       ENNReal.ofReal ((∑ π, b π) / ((2^L).factorial : ℝ)) := by
   have f : ((2^L).factorial : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr (Nat.factorial_ne_zero _)
   have u : Valid fun _ : Equiv.Perm (Fin (2^L)) => 1 / ((2^L).factorial : ℝ) := by
     refine ⟨fun _ => by positivity,?_⟩
     simp [Fintype.card_perm,f]
-  have e : (sampler L n).E (massOf ν) (fun _ r q => κ r q) =
+  have e : (sampler acc n).E o (fun _ r q => κ r q) =
       ∑ π : Equiv.Perm (Fin (2^L)), ENNReal.ofReal (1 / ((2^L).factorial : ℝ)) *
-        (sample n (block (order π) L 0) (fun _ => none)).E (massOf ν) (fun _ r q => κ r q) := by
+        (sample acc n (block (order π) L 0) (fun _ => none)).E o (fun _ r q => κ r q) := by
     simp only [sampler,E_bind,E_draw,E_pure,ofWeights_apply u,shift,add_zero,zero_add]
   rw [e,sum_div,ENNReal.ofReal_sum_of_nonneg fun π _ => div_nonneg (hb π) (by positivity)]
   refine sum_le_sum fun π _ => ?_

@@ -32,7 +32,7 @@ theorem levels_lt {n : ℕ} (hn : 2 ≤ n) : 2^(levels n) < 2 * n := by
 /-- Pad with fair bits to 2^L sites, run the recursive sampler with
 ⌈L √(2^j)⌉ drafts at level j, and keep the original sites. -/
 def exactSampler (n : ℕ) : Prog (Pin (Fin n)) (Word (Fin n)) :=
-  ((sampler (levels n) (extraDrafts (levels n) binaryScale)).comap
+  ((sampler (pins (levels n)) (extraDrafts (levels n) binaryScale)).comap
     (restrictPin (le_levels n)) (padFactor (le_levels n))).bind
       fun x => .pure (restrictWord (le_levels n) x)
 
@@ -46,10 +46,10 @@ theorem pad_oracle : (fun P => padFactor (le_levels n) P *
 padded law. -/
 theorem exactSampler_free (f : Word (Fin n) → ℕ → ℝ≥0∞) :
     (exactSampler n).E (massOf μ) (fun x r _ => f x r) =
-      (sampler (levels n) (extraDrafts (levels n) binaryScale)).E
+      (sampler (pins (levels n)) (extraDrafts (levels n) binaryScale)).E
         (massOf (pad (le_levels n) μ)) fun y r _ => f (restrictWord (le_levels n) y) r := by
   have e := E_comap (restrictPin (le_levels n)) (padFactor (le_levels n)) (massOf μ)
-    (sampler (levels n) (extraDrafts (levels n) binaryScale))
+    (sampler (pins (levels n)) (extraDrafts (levels n) binaryScale))
     fun y r => f (restrictWord (le_levels n) y) r
   rw [pad_oracle] at e
   rw [← e]
@@ -58,10 +58,10 @@ theorem exactSampler_free (f : Word (Fin n) → ℕ → ℝ≥0∞) :
 
 theorem exactSampler_queries :
     (exactSampler n).E (massOf μ) (fun _ _ q => (q : ℝ≥0∞)) ≤
-      (sampler (levels n) (extraDrafts (levels n) binaryScale)).E
+      (sampler (pins (levels n)) (extraDrafts (levels n) binaryScale)).E
         (massOf (pad (le_levels n) μ)) fun _ _ q => (q : ℝ≥0∞) := by
   have e := E_comap_le (restrictPin (le_levels n)) (padFactor (le_levels n)) (massOf μ)
-    (sampler (levels n) (extraDrafts (levels n) binaryScale))
+    (sampler (pins (levels n)) (extraDrafts (levels n) binaryScale))
     (fun _ _ q => (q : ℝ≥0∞)) fun _ _ _ _ le => by exact_mod_cast le
   rw [pad_oracle] at e
   refine le_trans (le_of_eq ?_) e
@@ -97,7 +97,7 @@ theorem binary_inverse : (1 - binaryScale^2/2)⁻¹ ≤ 7/2 := by
 /-- **Upper bound.** For every law μ on n ≥ 2 bits the sampler returns a
 word with law μ, its expected number of rounds is at most
 2 + C √(S(μ)/⌈log₂ n⌉) for an absolute constant C, and its expected
-number of queries is at most 280 n ⌈log₂ n⌉. -/
+number of queries is at most 320 n ⌈log₂ n⌉. -/
 theorem upper_bound (hn : 2 ≤ n) (hμ : Valid μ) :
     (∀ F : Word (Fin n) → ℝ≥0∞,
       (exactSampler n).E (massOf μ) (fun x _ _ => F x) = ∑ x, ENNReal.ofReal (μ x) * F x) ∧
@@ -105,7 +105,7 @@ theorem upper_bound (hn : 2 ≤ n) (hμ : Valid μ) :
       ENNReal.ofReal (2 + depthConstant binaryScale *
         Real.sqrt (dependence μ / Nat.clog 2 n)) ∧
     (exactSampler n).E (massOf μ) (fun _ _ q => (q : ℝ≥0∞)) ≤
-      ENNReal.ofReal (280 * n * Nat.clog 2 n) := by
+      ENNReal.ofReal (320 * n * Nat.clog 2 n) := by
   have hL := levels_pos hn
   have hν := valid_pad (le_levels n) hμ
   obtain ⟨law,rounds,queries⟩ := power_sampler (pad (le_levels n) μ) hL hν
@@ -120,17 +120,17 @@ theorem upper_bound (hn : 2 ≤ n) (hμ : Valid μ) :
     have lt : ((2:ℝ)^(levels n)) ≤ 2 * (n:ℝ) := by exact_mod_cast (levels_lt hn).le
     have l0 : (0:ℝ) ≤ ((levels n : ℕ) : ℝ) := Nat.cast_nonneg _
     have inv := binary_inverse
-    have c : 66 + 21 * (1 - binaryScale^2/2)⁻¹ ≤ (140:ℝ) := by linarith only [inv]
-    have c0 : (0:ℝ) ≤ 66 + 21 * (1 - binaryScale^2/2)⁻¹ := by
+    have c : 76 + 24 * (1 - binaryScale^2/2)⁻¹ ≤ (160:ℝ) := by linarith only [inv]
+    have c0 : (0:ℝ) ≤ 76 + 24 * (1 - binaryScale^2/2)⁻¹ := by
       have : (0:ℝ) ≤ (1 - binaryScale^2/2)⁻¹ :=
         inv_nonneg.mpr (by linarith only [binary_scales.2.1])
       linarith only [this]
-    have step : (2:ℝ)^(levels n) * ((levels n : ℕ) : ℝ) * (66 + 21 * (1 - binaryScale^2/2)⁻¹) ≤
-        2 * (n:ℝ) * ((levels n : ℕ) : ℝ) * 140 :=
+    have step : (2:ℝ)^(levels n) * ((levels n : ℕ) : ℝ) * (76 + 24 * (1 - binaryScale^2/2)⁻¹) ≤
+        2 * (n:ℝ) * ((levels n : ℕ) : ℝ) * 160 :=
       mul_le_mul (mul_le_mul_of_nonneg_right lt l0) c c0
         (mul_nonneg (mul_nonneg (by norm_num) (Nat.cast_nonneg _)) l0)
     refine step.trans (le_of_eq ?_)
-    change 2 * (n:ℝ) * ((levels n : ℕ) : ℝ) * 140 = 280 * (n:ℝ) * ((levels n : ℕ) : ℝ)
+    change 2 * (n:ℝ) * ((levels n : ℕ) : ℝ) * 160 = 320 * (n:ℝ) * ((levels n : ℕ) : ℝ)
     ring
 
 end ParallelSampling.Upper
