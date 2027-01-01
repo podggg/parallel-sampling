@@ -9,3 +9,4 @@ public import ParallelSampling.Integration
 public import ParallelSampling.Truncation
 public import ParallelSampling.Queries
 public import ParallelSampling.Replies
+public import ParallelSampling.Program
