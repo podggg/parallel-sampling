@@ -11,3 +11,11 @@ public import ParallelSampling.Queries
 public import ParallelSampling.Replies
 public import ParallelSampling.Program
 public import ParallelSampling.Prefix
+public import ParallelSampling.Levels
+public import ParallelSampling.Padding
+public import ParallelSampling.Tail
+public import ParallelSampling.Window
+public import ParallelSampling.Stage
+public import ParallelSampling.Recursive
+public import ParallelSampling.Phase
+public import ParallelSampling.Exact
