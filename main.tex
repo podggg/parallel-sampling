@@ -1,0 +1,1112 @@
+\RequirePackage[T1]{fontenc}
+\documentclass[10pt,journal,letterpaper]{IEEEtran}
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{booktabs,cite}
+\usepackage[hidelinks,bookmarksnumbered]{hyperref}
+\hypersetup{pdftitle={The Round Complexity of Parallel Sampling From Exact Marginals},
+  pdfauthor={Anonymous},pdfsubject={Research manuscript}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{proposition}{Proposition}
+\newtheorem{corollary}{Corollary}
+\newcommand{\EE}{\mathbb{E}}
+\newcommand{\PP}{\mathbb{P}}
+\newcommand{\RR}{\mathbb{R}}
+\newcommand{\ZZ}{\mathbb{Z}}
+\newcommand{\LL}{\mathcal{L}}
+\newcommand{\HH}{\mathsf{H}}
+\newcommand{\II}{\mathsf{I}}
+\newcommand{\TV}{d_{\mathrm{TV}}}
+\newcommand{\KL}{D_{\mathrm{KL}}}
+\newcommand{\eps}{\varepsilon}
+\newcommand{\one}{\mathbf{1}}
+\newcommand{\norm}[1]{\lVert #1\rVert}
+\newcommand{\cT}{\mathcal{T}}
+\newcommand{\cor}{\mathcal{A}}
+\newcommand{\Ntheta}{\mathcal{N}_{\theta}}
+\newcommand{\Ptheta}{\mathcal{P}_{\theta}}
+\newcommand{\Bad}{\mathcal{B}}
+\newcommand{\wh}[1]{\widehat{#1}}
+\DeclareMathOperator{\dist}{dist}
+\DeclareMathOperator{\Var}{Var}
+\DeclareMathOperator{\poly}{poly}
+\allowdisplaybreaks[1]
+\hyphenation{auto-spec-u-la-tion non-adap-tive sub-cube sub-cubes}
+\begin{document}
+
+\title{The Round Complexity of Parallel Sampling\\From Exact Marginals}
+\author{Anonymous}
+\markboth{Research Manuscript, January 2027}{Parallel Sampling From Exact Marginals}
+\maketitle
+
+\begin{abstract}
+Consider an oracle that returns the probability of any partial assignment of a binary random vector. How many adaptive rounds are needed to draw one sample with a polynomial expected query budget? We prove a lower bound of order $\sqrt n/(\log n)^{13/2}$ and an upper bound of order $\sqrt{n/\log n}$. The optimal exponent of the worst-case expected number of rounds is therefore one half. The lower bound permits exact replies, unrestricted computation, and any fixed total variation error below one. It holds even if all probabilities are positive dyadic rationals with polynomial bit length. We construct a distribution from weighted cliques in a random graph. A perturbation of the distribution controls the information in signed differences of oracle replies. An entropy bound for overlapping subcliques then limits the growth of the largest clique exposed in a round. For the upper bound, we give an exact sampler that screens several proposals in parallel and completes unresolved trials in their original order. Its expected depth depends on the sum, over coordinates, of the mutual information between a coordinate and all the others. We also determine the exponent under a bound on conditional bias and for unrestricted laws on polynomial-size alphabets.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Adaptive query complexity, exact sampling, information theory, parallel algorithms, random graphs.
+\end{IEEEkeywords}
+
+\section{Introduction}\label{sec:intro}
+\IEEEPARstart{A}{n} exact marginal oracle can answer every one-coordinate question in parallel. Those answers alone give no way to distinguish independent fair bits from copies of one fair bit. An algorithm can request joint probabilities as well, including probabilities of assignments incompatible with any sample it has considered so far. The question is how much sequential dependence remains when a round permits an arbitrary collection of such requests.
+
+Anari, Gao, and Rubinstein posed this question for conditional marginal queries~\cite[Question 1]{count}. Section~\ref{sec:model} gives the reduction between the two forms of access. The authors gave a parallel reduction from sampling to counting with $\widetilde O(n^{2/3})$ rounds and proved a $\widetilde\Omega(n^{1/3})$ lower bound, even for binary variables. Anari \emph{et al.}~\cite[Th. 27 and Remark 30]{auto} reduced the expected number of rounds to $O(\sqrt n\log^3 n)$ for binary variables. Their algorithm proposes a product of conditional marginals and uses speculative rejection to correct its joint law. This leaves a gap between the exponents $1/3$ and $1/2$.
+
+We determine the exponent for every alphabet of polynomial size. On binary inputs we prove a lower bound of order $\sqrt n/(\log n)^{13/2}$ and give an exact sampler of expected depth $O(\sqrt{n/\log n})$. Any fixed polynomial query budget leaves the exponent at least $1/2$, even if the algorithm exploits the full precision of the replies and may incur any fixed total variation error below one.
+
+\subsection{Why the Lower Bound Requires a Different Family}
+The construction in~\cite{count} uses hidden linear constraints. There is a structural limitation to such a construction. Suppose the unknown law is uniform on an affine subspace of $\mathbb F_2^n$. Its projection to $S$ is onto precisely when the all-zero assignment there has probability $2^{-|S|}$. Otherwise that probability is zero or strictly larger. This is an independence oracle for the column matroid of a generator matrix of the direction space.
+
+Khanna, Putterman, and Song~\cite[Th. 1.1]{matroid} find a matroid basis in $O((n\log n)^{1/3})$ rounds with high probability using polynomially many independence queries. A candidate basis can be verified in one additional round by testing independence and all one-element enlargements. Cap each attempt at the stated bounds and restart on failure. The projection onto a basis is bijective. Draw its values uniformly and determine all remaining bits by conditional marginals in parallel. Thus even an unknown affine support admits an exact sampler with expected round exponent at most $1/3$.
+
+Our construction instead uses a random weighted family of overlapping cliques. A typical output identifies words compatible with a large clique. We simulate every oracle batch while revealing only a small number of additional vertices \emph{in any one clique}. Bounding the total number of vertices would be much too expensive. Two problems arise. Exact replies permit subtraction of nearly identical quantities. Also, an exposed clique has exponentially many subsets, any of which can be the known part of a later query. We address the first problem by controlling a whole linear span and the second by bounding entropy across cuts of that clique.
+
+\subsection{Relation to Other Models}
+A sampler that fills a block by independent draws can lose the dependence among the coordinates of that block. This cost underlies the serial-depth analysis in~\cite{wen}. Randomizing the schedule can change the divergence of the resulting mixture substantially~\cite{li}. In our model an algorithm may discard every tentative value and use replies solely to decide its next queries. Consequently, a lower bound for product commitments alone would not apply. Lower bounds for diffusion sampling with approximate score queries~\cite{kou} involve a different observation model. Here every reply, however small, must be exact for one fixed discrete law.
+
+\section{Model and Results}\label{sec:model}
+Let $X\sim\mu$ on $\{0,1\}^n$. For $S\subseteq[n]$ and $u\in\{0,1\}^S$, a \emph{pin} is the cylinder indicator $f_{S,u}(x)=\one\{x_S=u\}$. The oracle returns $\mu(f_{S,u})$. A round consists of a finite list chosen before observing any answer to that list. Later lists may depend on all past replies and private randomness. The algorithm has no other access to $\mu$. We allow unrestricted local computation, exact real arithmetic, and arbitrary randomization. Write $Q$ for the total number of pins and $R$ for the number of rounds. Expectations for a fixed input are over the algorithm's randomness. We consider algorithms that terminate almost surely.
+
+Access to exact single-site conditional probabilities, with a null symbol on impossible conditions, is equivalent in depth at polynomial cost. Two simultaneous pins give a conditional probability by division. Conversely, order the sites of a pin and query each specified bit conditional on its specified predecessors. All conditions are fixed before the round. Multiply the replies, returning zero if a prefix is impossible. A fixed-order next-token interface need not support these queries.
+
+We write $\log=\log_2$ and use $\ln$ for the natural logarithm. We write $\TV(P,Q)=\sup_E|P(E)-Q(E)|$, which equals $\tfrac12\sum_x|P(x)-Q(x)|$ on a finite space. Define the dependence measure
+\begin{equation}\label{eq:info}
+ S(\mu)=\sum_{i=1}^n \II(X_i;X_{[n]\setminus\{i\}})
+\end{equation}
+in nats. This is the sum of total correlation and dual total correlation, also called S-information~\cite{info}. In particular $0\le S(\mu)\le n\ln 2$.
+
+For $0\le\theta\le1$, let $\Ntheta$ consist of all laws obtained by independently retaining each bit of an arbitrary latent vector with probability $\theta$ and otherwise replacing it by an independent fair bit. Let $\Ptheta$ consist of all laws such that
+\begin{equation}\label{eq:signal}
+ |2\PP(X_i=1\mid X_S=u)-1|\le\theta
+\end{equation}
+for every positive-probability condition and $i\notin S$. The fresh noise on coordinate $i$ is independent of the observations on $S$, so $\Ntheta\subseteq\Ptheta$. Only the final law is queried.
+
+\begin{theorem}[Lower bound]\label{thm:lower}
+Fix $B>0$ and $0\le\eta<1$. Suppose an algorithm uses at most $n^B$ queries in expectation on each input in $\Ntheta$ and produces a law within $\eta$ of that input in total variation. Then
+\begin{equation}\label{eq:lower}
+ \max\{1,\sup_{\mu\in\Ntheta}\EE_\mu R\}
+ \ge c_{B,\eta}\bigg(1+\frac{\theta\sqrt n}{(\log n)^{13/2}}\bigg)
+\end{equation}
+for all sufficiently large $n$, uniformly in $\theta$. The conclusion holds even if all hypotheses and the supremum are restricted to strictly positive channel outputs with atom masses in $2^{-s_n}\ZZ$, for a common $s_n=O_\eta(n^{B+1})$. The algorithm may know $\theta$ and $s_n$.
+\end{theorem}
+
+\begin{theorem}[Upper bound]\label{thm:upper}
+There is a single exact sampler, independent of $\theta$, that for every $\mu$ and $n\ge2$ satisfies
+\begin{align}
+ \EE_\mu Q&=O(n\log n),\nonumber\\
+ \EE_\mu R&=O\big(1+\sqrt{S(\mu)/\log n}\big).\label{eq:upper}
+\end{align}
+For single-site conditional access the same depth is attainable with $O_\eps(n^{1+\eps})$ expected queries for every fixed $\eps>0$.
+\end{theorem}
+
+For a Bernoulli law of parameter $p$, the divergence in nats from a fair coin is at most $(2p-1)^2$, by $\ln u\le u-1$. Averaging this bound over the other bits gives $S(\mu)\le n\theta^2$ on $\Ptheta$. Thus the two depth bounds differ by at most a factor of order $(\log n)^6$ even under the signal constraint. The floor of one in~\eqref{eq:lower} accounts for classes containing only a known law when $\theta=0$.
+
+\begin{corollary}\label{cor:power}
+For $\theta=n^{-\alpha}$, $\alpha\ge0$, and either class $\mathcal F_n=\Ntheta$ or $\Ptheta$, the optimal exponent is
+\begin{equation}\label{eq:rho}
+ \inf_{\mathsf A}\limsup_{n\to\infty}
+ \frac{\log\max\{1,\sup_{\mu\in\mathcal F_n}\EE_\mu R_{\mathsf A}\}}
+      {\log n}
+ =\max\{0,\tfrac12-\alpha\}.
+\end{equation}
+The infimum ranges over uniform algorithms with polynomial worst-input expected query count and any prescribed fixed error $\eta<1$. In particular, unrestricted exact sampling has exponent $1/2$.
+\end{corollary}
+
+Indeed, take $\theta=1$ for unrestricted sampling. More generally, on the class $S(\mu)\le s$ with $0\le s\le n\ln 2$, the lower bound follows by taking $\theta=\sqrt{s/n}$ in Theorem~\ref{thm:lower}. Hence the worst depth has order $1+\sqrt{s}$ up to logarithmic factors. A large value need not imply difficulty for a specific input. For instance, $n$ copies of a common fair bit have $S=n\ln2$ and can be sampled from one random bit given this promise.
+
+\section{An Exact Sampler With Ordered Correction}\label{sec:upper}
+We first prove Theorem~\ref{thm:upper}. We use the recursive speculative rejection principle of~\cite[Alg. 6]{auto}. Two changes affect the depth. The proposal consists of several draws, with a single target draw hidden among them in the comparison law. On rejection the observed probability of that rejection determines how many trials to start together. The algorithm resumes rejected subproblems only through the first successful trial in index order.
+
+\subsection{An Interval With a Fixed Prefix}
+Pad with independent fair bits to a power of two $N$, $n\le N<2n$, and permute the sites uniformly. Use the dyadic intervals of this order. Fix the permutation and a prefix of positive probability immediately preceding an interval $I$ of length $b$. Write $p$ for the true conditional law of the interval and $q$ for the product of its one-site marginals given just this prefix. One round of $O(b)$ pins gives the prefix mass and all marginals defining $q$. If $b=1$, draw from $q$ and return.
+
+Set $\ell=\log N$, fix $0<\gamma<1$, and let $a=\lceil\ell b^\gamma\rceil$. Write $w=p/q$ on the support of $q$, which contains the support of $p$. Draw $x_1,\ldots,x_a$ independently from $q$. One pin per draft, using the known prefix denominator, gives all weights in a second round. Return $x_i$ with probability
+\begin{equation}\label{eq:fast}
+ \frac{w(x_i)}{\max\{a,\sum_jw(x_j)\}}.
+\end{equation}
+The remaining probability of rejection is
+\begin{equation}\label{eq:z}
+ Z=\left(1-a^{-1}\sum_jw(x_j)\right)_+ .
+\end{equation}
+
+On rejection, a full correction trial draws $y\sim p$ by recursively sampling the left half and then the right half given the left. It independently draws $a-1$ fresh samples $v_j\sim q$ and retains $y$ with probability
+\begin{equation}\label{eq:correction}
+ \left(1-\frac{a}{w(y)+\sum_{j<a}w(v_j)}\right)_+ .
+\end{equation}
+Use independent trials until the first retention.
+
+To prove exactness, let $\Gamma=q^{\otimes a}$ and let $\Pi$ replace a uniformly chosen slot of $\Gamma$ by a draw from $p$. This mixture is a classical instance of convex splitting~\cite{split}. The density $d\Pi/d\Gamma$ is the average weight. Given a tuple under $\Pi$, the conditional law of the chosen slot is proportional to the weights. Equation~\eqref{eq:fast} samples the submeasure $\min(\Pi,\Gamma)$ with that conditional slot law. Equation~\eqref{eq:correction} supplies the complementary submeasure $(\Pi-\Gamma)_+$ with the same rule, since we may fix the target slot by symmetry. The rejection probability of the first phase and the retention probability per independent full trial are both
+\begin{equation}\label{eq:delta}
+ \delta=\EE Z=\TV(\Pi,\Gamma).
+\end{equation}
+If $\delta=0$ the correction is never entered. Otherwise it terminates almost surely and returns the normalized residual. Induction on $b$ gives the law $p$ in either case. No evaluation of $\delta$ is needed.
+
+\subsection{A Parallel Schedule}
+Let $A$ denote rejection in~\eqref{eq:z}. On $A$, put $K=\lceil1/Z\rceil$, which is finite almost surely. In window $t=1,2,\ldots$, consider the trials with indices $K(t-1)^2+1$ through $Kt^2$.
+\begin{enumerate}
+\item Run the first phase of all left children in parallel. Wherever it finishes with an answer, run the first phase of the corresponding right child. Perform the parent test~\eqref{eq:correction} wherever both answers are available. This takes at most five rounds.
+\item Visit the trials in order, skipping decided failures. For an incomplete trial resume the rejected child at the point of rejection. If the left answer was missing, also sample the right child given that answer. Complete the parent test.
+\item Return the first retained answer in this order. Open the next window only if all trials in the current one fail.
+\end{enumerate}
+Fix an independent random tape for each trial and each of its descendants. The schedule now returns the same sample as serial execution on those tapes. In particular an early visible success never takes precedence over an unresolved earlier trial. Restarting a rejected child unconditionally would lose the conditioning on its rejection.
+
+\subsection{Cost of Resolving the Trials}
+For $\delta>0$, let $J$ be the index of the first success in the independent stream of full trials. It is geometric with mean $1/\delta$ and independent of the first phase. On $A$ the number of windows is $T=\lceil\sqrt{J/K}\rceil$. Take all correction costs to be zero off $A$. We have
+\begin{align*}
+ \EE[\one_A J]&=1,& \EE[\one_A Z]&=\EE Z^2,\\
+ \EE[\one_A K]&\le1+\delta,& KT^2&\le 2K+2J\quad\text{on } A .
+\end{align*}
+Since $T\le1+\sqrt{JZ}$, Cauchy--Schwarz gives
+\begin{equation}\label{eq:windows}
+ \EE[\one_A T]\le\delta+\sqrt{\EE Z^2},\qquad
+ \EE[\one_A KT^2]\le6.
+\end{equation}
+In particular the expected number of started trials is bounded by a constant. For recursive costs we need a sharper estimate. If $C_j$ is the same nonnegative cost function applied to each full trial $j$, reaching $j$ depends only on the preceding trials and $A$. Even when $C_j$ depends on the success of trial $j$,
+\begin{align}
+ \EE\left[\one_A\sum_{j=1}^J C_j\right]
+ &=\delta\sum_{j\ge1}(1-\delta)^{j-1}\EE C_1
+ =\EE C_1 . \label{eq:useful}
+\end{align}
+For $\delta=0$ the bounds hold with zero left sides and inequality in~\eqref{eq:useful}.
+
+Let $\sigma_I=(\EE Z^2)^{1/2}$ and let $a_I$ be the expected number of rounds after the first phase, both conditional on the prefix. At leaves these quantities vanish. A trial needs further work after screening only if a child first phase rejects. Its cost after screening is at most the two child excesses plus three rounds for a delayed right first phase and a parent test. Average the right child's cost over a true left draw. Equations~\eqref{eq:windows} and~\eqref{eq:useful}, with $\delta\le\sigma_I$, give
+\begin{align*}
+ a_I\le 10\sigma_I+
+ \EE\big[a_{I_l}+a_{I_r}+3(\sigma_{I_l}+\sigma_{I_r})\big],
+\end{align*}
+where $I_l,I_r$ are the children. The multiplier on each child excess is one because~\eqref{eq:useful} charges that cost only to trials reached in the ordered scan. Unrolling over the tree and averaging over the permutation and true prefixes gives
+\begin{equation}\label{eq:depth}
+ \EE R\le 2+13\sum_I\EE\sigma_I .
+\end{equation}
+Each started trial uses $O(b+a)$ pins for the two child first phases and the parent test, including delayed calls. The additional $a-1$ drafts for that test are drawn independently, and all $a$ parent scores are queried in one round. Only trials up to $J$ incur recursive excess query costs. By~\eqref{eq:useful} those costs also have multiplier one. For $\gamma=1/2$ the total expected pin count is therefore
+\[
+ O\left(N+\sum_{b=2,4,\ldots,N}\frac Nb(b+\ell\sqrt b)\right)
+ =O(N\ell).
+\]
+To impose a deterministic bound on the number of queries per round, subdivide every query layer into lists of length at most $N\ell$. This adds at most $Q/(N\ell)$ rounds, a bounded number in expectation.
+
+\subsection{From a Second Moment to Mutual Information}
+For a fixed prefix let $D=\KL(p\|q)$ in nats. Clip $w$ to $u=\min(w,M)$ for analysis, with $M>1$. Then $\EE_q u=1-D_M$ where $D_M=\sum_x(p(x)-Mq(x))_+$. For $\phi(w)=w\ln w-w+1$, extended at zero, we have
+\begin{align*}
+ (w-M)_+\ln M&\le\phi(w),\\
+ (u-1)^2&\le 4M(\sqrt w-1)^2\le4M\phi(w).
+\end{align*}
+The first inequality follows from convexity at $M$. The second uses $|\sqrt u-1|\le|\sqrt w-1|$ and $\phi(w)-(\sqrt w-1)^2=2\sqrt w\,\phi(\sqrt w)$. Since $Z$ is at most the absolute difference between one and the average clipped weight,
+\begin{equation}\label{eq:clip}
+ \sigma_I^2\le D_M^2+\frac{\Var_q(u)}a
+ \le \left(\frac{D}{\ln M}\right)^2+\frac{4MD}{a}.
+\end{equation}
+
+Let $h_i$ be the average conditional entropy in nats of the next bit given the first $i$ bits in uniform random order. Exchangeability of the next two indices and reduction of entropy by conditioning show $h_{i+1}\le h_i$. Padding does not change $S=S(\mu)$, and $h_0-h_{N-1}=S/N$. For a block beginning after $i$ sites, the chain rule gives
+\[
+ \EE D_I=bh_i-\sum_{j=0}^{b-1}h_{i+j}
+ \le b(h_i-h_{i+b-1}).
+\]
+The entropy drops at a common scale are disjoint, so $\sum_{|I|=b}\EE D_I\le bS/N$. Set $M=b^{\gamma/2}$ in~\eqref{eq:clip}. Using $\sigma_I\le1$ and Cauchy--Schwarz gives
+\begin{equation}\label{eq:level}
+ \sum_{|I|=b}\EE\sigma_I
+ \le \min\left\{\frac Nb,\frac{2bS}{\gamma N\ln b}\right\}
+       +2\sqrt{S/\ell}\, b^{-\gamma/4}.
+\end{equation}
+The last term sums geometrically. For $S>0$ split the first term at $b_*=N\sqrt{\ell/S}$. Above $b_*$ use $N/b$. Below it use $\sum_{2\le b\le u}b/\ln b=O(u/\ln u)$ over dyadic $b$, obtained by splitting at $\sqrt u$. Here $u=\min(N,b_*)$ has $\ln u=\Omega(\ell)$ since $S\le N\ln 2$. The resulting sum is $O_\gamma(\sqrt{S/\ell})$, also when $b_*>N$. For $S=0$ all the second moments vanish.
+
+For single-site conditional access take any fixed rational $0<\gamma<\min(1,\eps)$. Each score uses at most $b$ queries in one parallel layer by the chain rule. The expected query bound becomes $O_\gamma(N^{1+\gamma}\log N)$ by summing $O((N/b)ba)$ over the levels. Together with~\eqref{eq:depth} this proves Theorem~\ref{thm:upper}.
+
+
+\subsection{Larger Alphabets}
+\begin{corollary}\label{cor:alphabet}
+For unrestricted laws on $[s]^n$, $2\le s\le n^d$ with fixed $d$, the optimal round exponent in~\eqref{eq:rho} is $1/2$. An exact sampler uses $O(ns\log n)$ expected pins and $O_d(1+\sqrt{S(\mu)/\log n})$ expected rounds, with~\eqref{eq:info} defined on the given alphabet.
+\end{corollary}
+\begin{IEEEproof}
+Use the same algorithm with $a=\lceil\ell\sqrt b\rceil$. The alphabet enters the first phase only through the $O(bs)$ pins needed for the marginal tables. Each complete draft still requires one pin. The score identities, ordered correction and entropy argument through~\eqref{eq:level} are unchanged. Now $S\le N\ln s\le dN\ln N$, so $\min(N,b_*)=\Omega_d(\sqrt N)$ and the dyadic sum has the same bound. In particular the worst expected depth is $O_d(\sqrt n)$. Subdividing into batches of at most $Ns\ell$ queries adds bounded expected depth. Conversion to conditional queries preserves polynomial cost.
+
+For the converse, embed a binary law using two symbols. A pin involving another symbol has zero mass, and every other pin reduces to one binary pin. Map outputs back to the two symbols, arbitrarily on unused symbols. This cannot increase total variation distance. Theorem~\ref{thm:lower} with $\theta=1$ gives the lower exponent.
+\end{IEEEproof}
+
+\section{A Hard Family From Random Cliques}\label{sec:prior}
+We prove Theorem~\ref{thm:lower} in the remaining sections. The proof compares two experiments on a common random graph. A sample from the target agrees with the words of many mutually adjacent vertices. We simulate the transcript of a query algorithm by revealing a subgraph whose clique number grows slowly. The joint law of the graph and transcript changes by $o(1)$ in total variation. Thus an algorithm that stops before the revealed graph has a large clique would have to guess at least one unrevealed word to pass the same test as a genuine sample.
+
+\subsection{Dimensions and Parameters}
+For now cap the number of rows, including one raw normalizing total, at $m=\lceil 2n^B/(1-\eta)\rceil+1$. Put $L=\lceil b_B\log n\rceil$ for a sufficiently large constant $b_B$. In the lower bound, entropies are in bits unless indicated otherwise. A probability is negligible if it is $o(n^{-a})$ for every fixed $a>0$. Throughout, all estimates are for sufficiently large $n$.
+
+The graph has $k$ groups of words of length $M$. It uses $n_0=kM$ bits, followed by $n-n_0$ independent fair bits. Set
+\begin{align}
+ k&=\left\lfloor\frac{\theta\sqrt n}{a_0 L^{7/2}}\right\rfloor,
+ & C&=A_0L^7,\nonumber\\
+ W&=2^{200}kC,
+ & M&=\lceil128W/\theta^2\rceil .\label{eq:params}
+\end{align}
+The constants $D_0,A_0,a_0$ are positive integers. We choose $D_0$ using an absolute constant in Lemma~\ref{lem:tail}, then $A_0\ge10^3D_0$ and $a_0^2\ge512\cdot 2^{200}A_0$. It suffices to treat
+\begin{equation}\label{eq:regime}
+ \theta\sqrt n\ge 40a_0 L^{13/2}.
+\end{equation}
+Otherwise the floor of one in~\eqref{eq:lower} suffices. In this regime $k\ge39L^3$ and $n_0\le n/4+k\le n$. We work on the active bits until Section~\ref{sec:lattice}.
+
+\begin{table}[t]
+\caption{Parameters for the Lower Bound}\label{tab:params}
+\centering
+\begin{tabular}{@{}lll@{}}
+\toprule
+Symbol & Value & Meaning\\
+\midrule
+$T$ & $L^3$ & Clique growth per round\\
+$r_*$ & $\lfloor k/(10T)\rfloor$ & Round cap\\
+$q_0$ & $2^{L^2}$ & Number of generating rows\\
+$L_0$ & $100L^3$ & Integration threshold\\
+$L_1$ & $4096L^6$ & Threshold with exclusions\\
+$B_0$ & $2^{102L^6}$ & Expected completions per family\\
+$\tau$ & $2^{-110L^6}$ & Exposure threshold\\
+$N$ & $2^{112L^6}$ & Known vertex cap\\
+$J_*$ & $D_0L^7$ & Cutoff for log weight loss\\
+$F_*$ & $2^{2D_0L^7}$ & Number of test families\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:params} gives the other parameters. The two factors in the logarithmic loss of~\eqref{eq:lower} arise from fitting $k$ groups into $n$ bits, at cost $L^{7/2}$, and limiting growth to $T=L^3$ new vertices per clique per round.
+
+\subsection{The Graph and Its Output Law}
+A potential vertex is a triple $v=(i,a,x)$ where $i\in[k]$, $a\in[W,2W)\cap\ZZ$ and $x\in\{0,1\}^M$. Write $a_v,x_v$ for its rate and word. Make $v$ a member with probability $2^{a_v-M}$. For every pair of potential vertices in different groups, draw an edge bit of bias $2^{-C}$. All these bits and memberships are independent. Edges are drawn even for nonmembers. There are no edges within a group. A clique is a set of members with all its pair edges present. We include the empty clique.
+
+For a clique $D$ of size $d$, give its words the weight
+\begin{equation}\label{eq:weight}
+ b_D=2^{C\binom d2}\prod_{v\in D}\frac{2^{-a_v}}{W}.
+\end{equation}
+Place each word in its group and fill all remaining groups independently and uniformly. Write $K_\rho$ for the single-bit channel that retains a bit with probability $\rho$ and otherwise replaces it by a fair bit, and $K_{\rho,J}$ for its product on a set $J$. Apply $K_{\theta/2,[n_0]}$, or equivalently flip each bit independently with probability $1/2-\theta/4$. Denote expectation under this law by $U_D$. Define the positive functional
+\begin{equation}\label{eq:base}
+ \LL(f)=\sum_{D\text{ clique}} b_D U_D(f).
+\end{equation}
+The empty clique contributes uniform mass. Neighboring outputs have mass ratio at most three in either direction, by comparison in each mixture component.
+
+For fixed groups, rates and words the probability of the clique times its weight is $W^{-d}2^{-Md}$. Thus the expected total weight for every prescribed group set is one. In Section~\ref{sec:int} we prove that all these weights are simultaneously $1+o(1)$ except with negligible probability.
+
+For a graph and a putative output, let $\Bad$ be the event that some clique of size at least $k/3$ has the following property. In every group of that clique, the output agrees with the corresponding word on a fraction at least $1/2+\theta/8$ of the bits. On the simultaneous concentration event the occupied groups of a sample from $\LL/\LL(1)$ are within $o(1)$ total variation of a uniform subset. Such a subset has at least $k/3$ elements with probability $1-o(1)$. Each occupied group has mean agreement $1/2+\theta/4$. Hoeffding's inequality~\cite{hoeffding} bounds its failure probability by
+\begin{equation}\label{eq:word}
+ \exp(-M\theta^2/32)\le \exp(-4W).
+\end{equation}
+Hence the average target probability of $\Bad$ tends to one. The algorithm need not compute this test. Total variation controls its probability separately at each fixed graph, even if several graphs give the same oracle.
+
+\subsection{A Perturbation of One Fixed Law}
+For $J\subseteq[n_0]$ and assignments $u,v$ on $J$, define
+\[
+ T_{J,u,v}f(x)=\one\{x_J=u\} f(v,x_{-J}).
+\]
+Let $\cT$ contain all such maps on at most $J_{\max}=\lceil\log_{3/2}(m+1)\rceil+3$ sites, including the identity. Each carries a cylinder to a cylinder or zero. Since $\theta\ge n^{-1/2}$, a choice of $b_B$ depending only on $B$ gives
+\begin{equation}\label{eq:maps}
+ m|\cT|+1\le q_0,\qquad (3/\theta)^{J_{\max}}\le 2^{L^2}.
+\end{equation}
+Indeed $|\cT|\le\sum_{j\le J_{\max}}\binom{n_0}j4^j$.
+
+Perturbing each reply independently would destroy linear identities, even agreement between repeated queries. Instead, draw independent standard normals $g_U$, $U\in\cT$, once for the entire oracle. With $\lambda=2^{-4L^2}$ take the raw measure
+\begin{equation}\label{eq:noise}
+ Y(f)=\LL(f)+\lambda\sum_{U\in\cT}(1+g_U/L^2)\LL(Uf).
+\end{equation}
+Except with negligible probability all $|g_U|<L^2/2$. On this event use the law $Y/Y(1)$, and otherwise use $\LL/\LL(1)$. Every added measure on the good event is positive with $\LL(U1)\le\LL(1)$. Thus the total variation change is at most $\tfrac32\lambda|\cT|$. In particular the test $\Bad$ still succeeds with probability $1-o(1)$.
+
+A small positive perturbation can leave the image of a noise channel. To see why~\eqref{eq:noise} stays in the image, let $P$ be the unnormalized mixture before the final channel and put $w=K_{1/2,[n_0]}P$, $K=K_{\theta,[n_0]}$. Channel composition gives $\LL=Kw$, viewing measures as column vectors. For a block $J$ of size $j$ and outside assignment $a$, we have
+\[
+ 0<w(z,a)\le3^j w(x,a)\qquad(x,z\in\{0,1\}^J).
+\]
+Let $U^*$ act on measures by $(U^*p)(f)=p(Uf)$. For $U=T_{J,u,v}$ the factors outside $J$ cancel in the conjugation by $K$. As $\theta>0$ in~\eqref{eq:regime}, the single-bit inverse is the signed matrix $K_{1/\theta}$ obtained by extending the channel formula linearly in its parameter. Thus
+\begin{align*}
+ (K^{-1}U^*Kw)(x,a)
+ &=K_{1/\theta,J}(x,v)
+   \sum_z K_{\theta,J}(u,z)w(z,a).
+\end{align*}
+The sum is a convex average, and the first factor has magnitude at most $\theta^{-j}$. Consequently, on good seeds,
+\begin{equation}\label{eq:slack}
+ |K^{-1}Y-w|\le\tfrac32\,2^{-2L^2}w
+\end{equation}
+pointwise by~\eqref{eq:maps}. The inverse is strictly positive with a uniform margin at each fixed $n$, since $w\ge 2^{-n_0}$ by the empty clique. Normalization preserves the channel representation.
+
+\subsection{What the Simulator Must Estimate}
+We allow the algorithm to receive the raw total with its first batch, so all normalized replies can be recovered by division. In a round, take the list of all past and current rows, including the constant one. Adjoin all their images under $\cT$ and discard zeros. These at most $q_0$ cylinders span a space $V$. The simulator will construct, from partial graph information, a linear estimate satisfying
+\begin{equation}\label{eq:goal}
+ |\wh{\LL}(G)-\LL(G)|\le 2^{-2L^3}\LL(|G|)\quad(G\in V).
+\end{equation}
+It can recompute this estimate each round but must leave all earlier replies unchanged. It has no way to test~\eqref{eq:goal} against the hidden graph. We prove its accuracy along its own adaptive path.
+
+Section~\ref{sec:stability} shows why this particular error criterion controls exact replies. Sections~\ref{sec:int} and~\ref{sec:entropy} isolate the cliques relevant to an arbitrary query space. Sections~\ref{sec:sim} and~\ref{sec:posterior} construct and analyze the simulator. Sections~\ref{sec:gaussian} and~\ref{sec:lattice} transfer its output bound to the original oracle and a finite prior.
+
+\section{Stability of Signed Query Combinations}\label{sec:stability}
+An accurate estimate of every individual pin can give a poor estimate of their difference. We need to control combinations that nearly cancel, including combinations chosen after seeing exact replies. We start with a sparse moment argument related to partial identification in population recovery~\cite{pid} and to low-degree tests for mixtures of subcubes~\cite{cm}.
+
+\begin{lemma}[Sparse signed moments]\label{lem:sparse}
+Let $\mathcal S$ contain at most $2^d$ words in $\{0,1\}^l$ with real weights $w$. If
+\[
+ \left|\sum_{x\in\mathcal S:\,x_J=0} w(x)\right|\le\delta
+ \quad\text{whenever }|J|\le d,
+\]
+then $\sum_{x\in\mathcal S}|w(x)|\le(1+4l)^d\delta$.
+\end{lemma}
+\begin{IEEEproof}
+The empty test suffices for $d=0$. For $d>0$ choose a coordinatewise majority word $z$ of the unweighted set, breaking ties arbitrarily. At site $i$ the fiber $\{x:x_i\ne z_i\}$ contains at most $2^{d-1}$ words. Its zero-pattern moments through order $d-1$ have magnitude at most $2\delta$. A zero fiber uses one extra pin. A one fiber uses a difference of two moments. By induction the absolute mass on each fiber is at most $2(1+4l)^{d-1}\delta$. These fibers cover all words except possibly $z$. The total absolute mass is bounded by the magnitude of the signed total plus twice the absolute mass off $z$, giving
+\[
+ \delta+4l(1+4l)^{d-1}\delta\le(1+4l)^d\delta .
+\]
+\end{IEEEproof}
+
+\begin{lemma}[Local oscillation]\label{lem:local}
+Let $F$ be a linear combination of at most $m$ cylinders, possibly restricted to a subcube. Fix a center $x$ there and obtain $y$ by independent flips on the free sites with probabilities at most $1/2$. Write $D_r(F,x)$ for the maximum of $|F(z)-F(x)|$ at Hamming distance at most $r$ in the subcube. With $h=\lceil\log(8(m+1))\rceil$, $r=\lceil\log(m2^h+1)\rceil$ and $A=(1+4n)^r$, we have
+\[
+ \PP\{|F(y)-F(x)|\le A D_r(F,x)\}>3/4.
+\]
+\end{lemma}
+\begin{IEEEproof}
+Let $D$ be the random set of flipped sites, and let $x^S$ denote the point obtained by flipping $S\subseteq D$. If a cylinder requires more than $h$ disagreements with $x$, the probability that all required disagreements belong to $D$ is at most $2^{-h}$. Except with probability $m2^{-h}$, every such term vanishes on the entire cube of points $x^S$.
+
+On this event each surviving term is a coefficient times
+\[
+ \prod_{i\in A_1}z_i\prod_{i\in A_0}(1-z_i),
+ \quad z_i=\one\{i\in S\},\quad |A_1|\le h .
+\]
+Write each $z_i$ in the first product as $1-(1-z_i)$ and expand. Collecting like terms, including the constant $-F(x)$, gives
+\[
+ F(x^S)-F(x)=\sum_{B\subseteq D:\,B\cap S=\varnothing}w(B)
+\]
+with at most $m2^h+1$ nonzero weights. Identify $B$ with its indicator word. Its zero-pattern tests of order at most $r$ have magnitude at most $D_r(F,x)$. At $S=D$ the sum equals $w(\varnothing)$. Lemma~\ref{lem:sparse} bounds this coefficient by $A D_r(F,x)$ in magnitude.
+\end{IEEEproof}
+
+\begin{lemma}[Norm control]\label{lem:norm}
+For every signed linear combination $F$ of at most $m$ cylinders,
+\begin{equation}\label{eq:norm}
+ \LL(|F|)\le 2^{L^3}\max_{U\in\cT}|\LL(UF)|.
+\end{equation}
+\end{lemma}
+\begin{IEEEproof}
+Induct on the number $q$ of terms. At each site choose a most common symbol among zero, one and a wildcard. The chosen nonwildcard symbols define a subcube $P$ with fixed sites $I$ and free sites $J$. For $i\in I$ let $F_i$ be $F$ multiplied by the indicator that the chosen pin at $i$ is violated. At least $q/3$ terms vanish. For $i\in J$ use the difference $\Delta_i F=F(1,x_{-i})-F(0,x_{-i})$, independent of the input at $i$. At least $q/3$ terms cancel. Each surviving cylinder gives at most one term in either operation.
+
+Outside $P$, the absolute integral is at most $\sum_{i\in I}\LL(|F_i|)$. Inside $P$, let $c$ be a median of $F$ under the uniform law there. For each $x\in P$ apply Lemma~\ref{lem:local} with flip probabilities $1/2$ on free sites. All resulting laws of $y$ coincide, so the interval of mass greater than $3/4$ contains $c$. Taking a shortest path inside $P$ to a maximizer in the definition of $D_r(F,x)$ gives
+\[
+ |F(x)-c|\le Ar\sum_{i\in J}\,\sum_{z:\dist(z,x)\le r}|\Delta_i F(z)|.
+\]
+For each $z$ there are at most $(n+1)^r$ centers and each has mass at most $3^r$ times the mass of $z$. Consequently, for $E=\LL(|F-c\one_P|)$,
+\begin{align*}
+ E&\le\sum_{i\in I}\LL(|F_i|)
+     +Ar(n+1)^r3^r\sum_{i\in J}\LL(|\Delta_i F|),\\
+ \LL(|F|)&\le|\LL(F)|+2E .
+\end{align*}
+The second inequality follows by bounding $|c|\LL(\one_P)$ by $|\LL(F)|+E$.
+
+Apply the induction to each smaller combination. Composing a map with a violation test adds at most one pinned site. For a first difference, split the input at that site into its two values if it was unrestricted, then take the difference of the two substitutions. In both cases we obtain at most four signed maps on the parent, each touching at most one additional site. The empty combination has zero integral. Constants satisfy the bound with the identity.
+
+The depth is at most $J_{\max}$ because the number of terms decreases by a factor of at least $3/2$ at each step. The local radius enlarges only the summation neighborhood. Each level costs a factor $2^{O_B(\log^2 n)}$, since $r=O_B(\log n)$. The product is at most $2^{L^3}$ by increasing $b_B$ if necessary.
+\end{IEEEproof}
+
+\begin{corollary}\label{cor:stability}
+Assume~\eqref{eq:goal}. For a fixed graph and row list compare the two Gaussian models in~\eqref{eq:noise} using $\LL$ and $\wh{\LL}$. For every linear combination of the original rows the mean error is at most $\eps=2^{-4L^2}$ times its true standard deviation, and the variance error is at most $\eps$ times its true variance. Both covariance kernels consist exactly of linear identities among the rows.
+\end{corollary}
+\begin{IEEEproof}
+For $U\in\cT$, the rewrite is injective on its pinned subcube and changes at most $J_{\max}$ sites. Hence $\LL(|UF|)\le 3^{J_{\max}}\LL(|F|)$. Write $X_F=(\LL(UF))_{U\in\cT}$ and similarly for the estimate. By~\eqref{eq:goal} and~\eqref{eq:norm},
+\begin{align*}
+ \norm{\wh X_F-X_F}_2
+ &\le |\cT|^{1/2}2^{-2L^3}3^{J_{\max}}\LL(|F|)\\
+ &\le 2^{-L^3+O(L^2)}\norm{X_F}_2 .
+\end{align*}
+The true standard deviation is $\lambda L^{-2}\norm{X_F}_2$. The mean error is at most $2^{-2L^3}(1+\lambda|\cT|3^{J_{\max}})\LL(|F|)$. Equations~\eqref{eq:maps} and~\eqref{eq:norm} give both assertions. If $X_F=0$ then $F=0$ by full support. Every such identity is preserved by linearity.
+\end{IEEEproof}
+
+\section{Uniform Integration and the Core of a Clique}\label{sec:int}
+
+For a fixed query list, a vertex is difficult to average over if fixing its word can amplify a query by more than the reciprocal of the vertex's weight. This observation motivates a sensitivity for each word. A clique can then be divided into a core and a set of extensions whose contributions concentrate uniformly. We need simultaneous estimates for every list of at most $q_0$ generating cylinders including the constant one, since the algorithm will choose the list adaptively.
+
+\subsection{Local Sensitivity}
+
+For a group $i$ let $V_i$ be the span of one and the group-$i$ factors of the generating cylinders. With $u$ a uniform word and $r$ an independent flip vector of bias $1/2-\theta/4$, put
+\begin{align*}
+ h_i(x)&=\sup_{0\ne f\in V_i}
+ \frac{\EE_r|f(x\oplus r)|}{\EE_u|f(u)|},\\
+ b_i(x)&=\lceil\log h_i(x)\rceil,\qquad
+ e_v=a_v-b_i(x_v).
+\end{align*}
+The integer $e_v$ is the category of vertex $v$ for this list. These symbols $b_i(x)$ are separate from the clique weights $b_D$. We use
+\begin{align}
+ 1\le h_i(x)&\le2^M,\qquad \EE_u h_i(u)\le\dim V_i,\nonumber\\
+ \EE_u 2^{b_i(u)}&\le2\dim V_i\le2(q_0+1).\label{eq:hi}
+\end{align}
+Indeed, the constant gives the lower bound and the maximum value of any function gives the crude upper bound. In a finite-dimensional normed space, maximize absolute determinant of a tuple of vectors in the unit ball, using any fixed coordinates. The maximizing tuple is a basis of unit vectors. Replacing one column shows each coefficient of any vector of norm at most one has magnitude at most one. Apply this fact in the uniform $L^1$ norm. The pointwise supremum is bounded by the sum of the expected absolute flipped values of the basis vectors. Averaging over $u$ proves the mean bound, since a uniform word remains uniform after independent flips.
+
+For $G\in V$, fixing any other output groups leaves a section in $V_i$. Fixing underlying words in a set $J$ of groups, then flipping them, increases the absolute integral compared to uniform words by at most $\prod_{i\in J}h_i(x_i)$. Apply the one-group inequality successively. This bound also works with arbitrary restrictions on the words of other groups. In particular a large value of $b_i(x_v)$ can offset the small weight $2^{-a_v}$ in~\eqref{eq:weight}. The difference $e_v$ measures the remaining exponent.
+
+\subsection{Integration Over Extensions}
+
+Fix an anchor $S$ of $s$ potential vertices in distinct groups. Fix $t$ additional disjoint groups, indexed by $I$, with a specified rate $a_i$ and category $e_i$ in each. Let $B_i=\{x:a_i-b_i(x)=e_i\}$ be the corresponding bin. For $J\subseteq I$ put
+\[
+ \Delta_s(J)=\sum_{i\in J}(e_i-Cs)-C\binom{|J|}{2}.
+\]
+Fix output bits outside $I$ arbitrarily. Write $\bar G(x)$ for the expectation of $G$ after flipping the words $x=(x_i)_{i\in I}$ on the chosen groups. Write $\overline{|G|}$ for the analogous expectation of the absolute value, and $\EE_u$ for uniform independent underlying words. Define
+\begin{align}
+ U_B(G)&=\EE_u\left[\bar G(u)\prod_{i\in I}\one_{B_i}(u_i)\right],\\
+ D_\Lambda(G)&=\sum_{J\subseteq I}2^{-\Lambda|J|/4}
+ \EE_u\left[\overline{|G|}(u)\prod_{i\in I\setminus J}\one_{B_i}(u_i)\right].\label{eq:refine}
+\end{align}
+Write $A_x$ for the event that the vertices at words $x$ and the specified rates are members, joined to each other and to all of $S$. This event tests no status internal to $S$. For a list $E$ of excluded vertices put
+\begin{equation}\label{eq:emp}
+ U^{\mathrm{gr}}_{B,E}(G)=
+ 2^{Cst+C\binom t2-\sum_{i\in I}a_i}
+ \sum_{\substack{x_i\in B_i\\\text{no vertex in }E}}
+ \one_{A_x}\bar G(x).
+\end{equation}
+
+\begin{lemma}[Uniform integration]\label{lem:int}
+Set $\gamma=2^{-10L^3}$. Use $\Lambda=L_0$ for no exclusions or $\Lambda=L_1$ for arbitrary $|E|\le N$. Suppose
+\begin{equation}\label{eq:gaps}
+ \Delta_s(J)>\Lambda|J|\qquad(\varnothing\ne J\subseteq I).
+\end{equation}
+Except with negligible probability over the graph, simultaneously for all the preceding choices, for every $G\in V$ and both $F=G$ and $F=|G|$,
+\[
+ |U^{\mathrm{gr}}_{B,E}(F)-U_B(F)|\le \gamma D_\Lambda(G).
+\]
+The statement includes all choices of the generating list, the anchor, the outside outputs and the exclusions in their respective size ranges.
+\end{lemma}
+
+\begin{IEEEproof}
+With no exclusions the mean of \eqref{eq:emp} equals $U_B(G)$ because every success probability cancels its multiplier except for $2^{-Mt}$. With exclusions its mean is the same restricted uniform integral. First control fluctuations around this mean for a fixed choice of the data.
+
+\subsubsection{The centered moment}
+On the space of restrictions to the specified groups, $D_\Lambda$ is a norm. The term dropping all bins dominates a positive multiple of the uniform absolute integral. Normalize $D_\Lambda(G)=1$. Use the even moment order $p=p_i$ when $\Lambda=L_i$, where $p_0=2^{2L^2}$ and $p_1=2^{120L^6}$. In both cases $\log p\le\Lambda/32$ eventually. When $t=0$ or all choices are excluded there are no fluctuations. Otherwise expand the $p$th moment with each tuple indicator centered separately. A tuple sharing no vertex with any other occurrence gives zero by independence of primitive tests. In the remaining terms order the connected components of the tuple intersection graph and traverse each starting at any root and then visiting a neighbor of a visited tuple. Each component has size at least two. At least $p/2$ tuples now have nonempty intersection with the past. We may pay $p!$ for the ordering and $2^p$ for the set of overlapping steps.
+
+To bound the absolute contribution of a sequence, replace every centered indicator by the indicator plus its mean. Each of the resulting $2^p$ expectation terms is at most the joint probability of all successes. This follows by multiplying the probabilities of the primitive tests, since repeating a test in independent copies can only decrease the product. Bound the absolute value of each evaluation by $\overline{|G|}$. Factor the joint probability by the successive tuples in the chosen order.
+
+\subsubsection{One overlapping step}
+For any fixed earlier identities, let $J$ be the exact set of positions repeated from earlier tuples, with $j=|J|\ge1$. The earlier words at these positions have at most $p^j$ possible choices. For each choice the ratio of the conditional tuple probability to the unconditional probability is at most
+\[
+ 2^{\sum_{i\in J}(M-a_i)+Csj+C\binom j2}.
+\]
+These savings correspond to repeated memberships, edges from repeated positions to the anchor, and edges among repeated positions. All other tests are fresh. After cancellation of the ordinary probability with the multiplier, the fixed words cost $2^{-Mj}$. By \eqref{eq:hi} they increase the absolute integral by at most $2^{\sum_{i\in J}(a_i-e_i)}$ compared with unrestricted uniform words in $J$. Dropping the bin conditions in $J$ costs at most $2^{\Lambda j/4}$ by \eqref{eq:refine}. Thus the total per choice is bounded by
+\[
+ 2^{-\Delta_s(J)+\Lambda j/4}\le2^{-3\Lambda j/4}.
+\]
+Here we classify by the exact overlap before relaxing the sum over new identities to all possible remaining words. The bound summed over nonempty choices is at most
+\[
+ \beta=(1+p\,2^{-3\Lambda/4})^t-1\le2^{-0.70\Lambda}.
+\]
+A disjoint tuple costs at most one. These estimates are uniform in the earlier identities, so summing from the last tuple backwards yields a moment bound of
+\[
+ p!\,4^p\beta^{p/2}\le 2^{-p\Lambda/4}
+\]
+for large $n$, using $\log k\le L$ and $\log p\le\Lambda/32$.
+
+\subsubsection{Uniformity}
+Markov's inequality at $\gamma/4$ costs at most $2^{-p\Lambda/8}$, since $10L^3+2\le \Lambda/8$. In each restricted space of dimension at most $q_0+1$ take a net at distance $\gamma^2$ on the unit sphere of $D_\Lambda$. Disjoint half-radius balls give at most $(1+2/\gamma^2)^{q_0+1}$ points. Empty unit spheres require no argument. The number of possible lists is at most $(3^n+1)^{q_0+1}$. Choices of all outside assignments, group sets, rates, nonempty categories and anchors have logarithmic count bounded by a polynomial in $n$. In the exclusion case there are additionally at most $(1+kW2^M)^{N+1}$ lists. The logarithmic count is at most $2^{L^2}\poly(n)$, with an additional $2^{112L^6}\poly(n)$ in the exclusion case. These bounds are $o(p\Lambda)$ in the respective regimes. A union bound suffices.
+
+For extension off the net, the empirical absolute integral is a seminorm whose supremum on the unit sphere is at most its net supremum divided by $1-\gamma^2$, by subadditivity. Its net supremum is at most $1+\gamma/4$. The absolute difference of two absolute evaluations is at most the absolute evaluation of their difference. Hence the mesh errors of both signed and absolute estimates fit in another $\gamma/4$ for large $k$.
+
+Finally a specified excluded vertex at a matching word in group $i$ costs at most $2^{-M+b_i(x_i)+L_1/4}$ in the refined norm. By \eqref{eq:gaps}, $b_i(x_i)\le a_i\le2W$. The total cost is at most $kN2^{-M+2W+L_1/4}<\gamma/2$ by~\eqref{eq:params}. This restores the comparison integral without any exclusions and proves the lemma.
+\end{IEEEproof}
+
+For the list $\{1\}$ all sensitivities are one, all categories are the rates and every gap per site at the empty anchor is at least $W-Ck$. Also $D_{L_0}(1)\le(1+2^{-L_0/4})^k=1+o(1)$. Averaging rates in Lemma~\ref{lem:int} proves the simultaneous concentration of group-set weights used in Section~\ref{sec:prior}.
+
+\subsection{Separating the Core From Its Extensions}
+
+For any realized clique choose its largest subset minimizing the set function
+\[
+ \Phi(A)=\sum_{v\in A} e_v-C\binom{|A|}{2}-L_0|A|.
+\]
+Call this subset its \emph{core}. Submodularity implies that minimizers are closed under union, so the choice is unique. A subset $A$ is this core precisely when no deletion strictly decreases $\Phi$ and every nonempty addition from the clique strictly increases it. Necessity follows from maximality. For sufficiency, deleting $B$ before adding $J$ increases the cost of those additions by $C|B||J|$. The two tests therefore also control all mixed replacements. The addition test is exactly \eqref{eq:gaps} with anchor $A$ and threshold $L_0$.
+
+Use $\cor$ for all potential vertex sets in different groups passing the deletion test. For $A\in\cor$, $s=|A|$, define $H_A(G)$ as follows. Keep the words of $A$ fixed. At any vacant group either use a uniform word of mass one with no vertex, or choose a rate with mass $1/W$ per choice and a uniform word. Keep only assignments of additional vertices passing all the addition tests at $A$. Apply independent flips and integrate $G$. This definition uses no random graph bits. It is the sum over extensions with their graph tests replaced by uniform integration. In contrast, $V_A(G)$ will retain only the singleton tests. More generally, write $V_D(G)$ for the integral with any $D$ fixed, independent free words from the following measures with $s=|D|$, and independent flips at the end. The unnormalized densities relative to uniform words are
+\begin{equation}\label{eq:free}
+ \nu_{i,s}(x)=1+\frac1W\sum_{a=W}^{2W-1}
+   \one\{a-b_i(x)>Cs+L_0\}.
+\end{equation}
+They lie in $[1,2]$ and are nonincreasing in $s$.
+
+\begin{lemma}[Core comparison]\label{lem:cores}
+For $F=G$ or $F=|G|$ let
+\[
+ \Psi(F)=\sum_{A\in\cor:\, A\text{ clique}} b_A H_A(F).
+\]
+On the event of Lemma~\ref{lem:int}, for every list and $G\in V$,
+\begin{align}
+ 0.99V_A(|G|)&\le H_A(|G|)\le V_A(|G|),\label{eq:coreupper}\\
+ |\Psi(F)-\LL(F)|&\le4\gamma\LL(|G|).\label{eq:coreproxy}
+\end{align}
+Moreover, for any specified set $K$ of at most $N$ members with its induced edges known,
+\begin{equation}\label{eq:Z}
+ Z(G):=\sum_{D\text{ clique in }K}b_DV_D(|G|)\le 2\LL(|G|).
+\end{equation}
+\end{lemma}
+
+\begin{IEEEproof}
+Fix the free words. A failed test of size $j\ge2$ after passing all singletons requires $j$ positive integer excesses $a_i-b_i(x_i)-Cs-L_0$ with \emph{sum} at most $C\binom j2$. Their number is bounded by
+\[
+ \binom{C\binom j2+j}{j}\le(5Cj)^j
+\]
+by the elementary bound $\binom mj\le(em/j)^j$. For a fixed free word each excess specifies at most one rate. The wildcard mass one in \eqref{eq:free} makes the relative loss at most
+\[
+ \sum_{j\ge2}\binom kj(5Cj/W)^j
+ \le\sum_{j\ge2}(5e\,2^{-200})^j<0.01.
+\]
+This is pointwise in the words. Integration after flips proves \eqref{eq:coreupper}.
+
+For a realized core $A$, each extension in its actual contribution is weighted as in \eqref{eq:emp} times $b_A/W^t$. Use Lemma~\ref{lem:int}, fixing the output words outside the extension and then averaging them under their proper laws. Sum the error denominators over the extensions, including the rate factors. With no bin dropped, the singleton restrictions give an upper bound by the free integral. For a dropped bin the number of possible original category values at a rate is at most $M+1$. Summing rates against $1/W$ gives an extra free density of at most $(M+1)2^{-L_0/4}$. Since each ordinary density is at least one, the total error for this core is at most
+\[
+ \gamma\big(1+(M+1)2^{-L_0/4}\big)^k b_A V_A(|G|).
+\]
+The power of the parenthesis tends to one. Each realized clique has exactly one core. Summing and applying~\eqref{eq:coreupper} gives $|\Psi(F)-\LL(F)|\le 2\gamma\Psi(|G|)$. Taking $F=|G|$ first yields $\Psi(|G|)\le(1-2\gamma)^{-1}\LL(|G|)$. Substitution proves~\eqref{eq:coreproxy}.
+
+For \eqref{eq:Z}, for each known clique $D$ keep only its extensions using vertices outside $K$ and passing the stronger addition tests with $L_1$. The contributions are disjoint across $D$ because their intersection with $K$ is fixed. No deletion test on $D$ is needed here. The same comparisons with the exclusion version of Lemma~\ref{lem:int} bound their absolute mass below by $(0.99-o(1))b_D V_D(|G|)$. Indeed changing the singleton threshold changes each free density by at most $(L_1+1)/W$ and $k(L_1+1)/W=o(1)$. Summing proves the claim.
+\end{IEEEproof}
+
+\section{Entropy of Overlapping Anchors}\label{sec:entropy}
+
+Take a known graph $K$ on at most $N$ members, with no induced four-cycle. In the next round the known part of a potential core is a clique $D$ in $K$, called an \emph{anchor}. For nonzero $G\in V$ define the probability weights
+\[
+ P_D=\frac{b_D V_D(|G|)}{Z(G)} .
+\]
+Full support after flips gives positive masses. The following result bounds the aggregate influence of all very small anchors, including those inside a single large clique. A bound on the number of maximal cliques alone would not suffice.
+
+\begin{lemma}[Tail of anchor weights]\label{lem:tail}
+There is an absolute constant $c\ge1$, independent of $A_0\ge1$ and $D_0$, such that for every integer $j\ge0$,
+\[
+ \sum_{D:\,2^{-j-1}<P_D\le2^{-j}}P_D
+ \le(1+N)^2(k+1)2^{cL^3-j/(cL)}.
+\]
+\end{lemma}
+
+\begin{IEEEproof}
+First $K$ has at most $(1+N)^2$ maximal cliques. In its complement there is no induced pair of disjoint edges. Delete a vertex $v$. A maximal independent set containing $v$ whose remainder is no longer maximal has a witness $u$ adjacent to $v$ and nonadjacent to the remainder. The vertices outside both closed neighborhoods induce an edgeless graph, since an edge there would form a forbidden pair with $uv$. The remainder is precisely that whole set by maximality. There are at most $|K|-1$ such possibilities. The other maximal independent sets map injectively to maximal independent sets after deletion. A maximal remainder that extends by $v$ could not have been maximal before deletion without $v$. Induction from the empty graph proves the count.
+
+Assign each clique to a containing maximal clique. Fix one such maximal clique, here called the bag. For some $d$ take an arbitrary event $E$ consisting of subsets of the bag with size $d$ and total probability $p>0$ under $P$. Write $h=\log(1/p)$, $q=q_0$ and let $H$ be the entropy of the clique under this restriction. We prove
+\begin{equation}\label{eq:entropygoal}
+ H=O(L^4+Lh).
+\end{equation}
+For the subsets assigned to this bag in the given dyadic interval and of size $d$, each conditional probability is at most $2^{-j+h}$. Thus $j-h\le H$. Equation~\eqref{eq:entropygoal} implies $h\ge j/(cL)-cL^3$ for an absolute $c$. Summing over bags and sizes then gives the lemma.
+
+The argument for~\eqref{eq:entropygoal} uses two properties. Signed query combinations have low rank across every cut of the groups. Also, the multiplier in~\eqref{eq:weight} is strictly log-convex in the size of the clique. The first property makes many swaps nearly independent if $H$ is large. The second forces the value of a signed query to be concentrated near the middle slice of the swap cube. A parity test will show that these requirements are incompatible.
+
+\subsection{Information Across a Cut}
+
+An auxiliary variable $Y_i$ consists of the indicator $D_i$ that group $i$ occurs in the clique, the pre-flip word and the flip vector. A flag of one is permitted only for groups in the bag and determines a unique vertex. Its local weight is $2^{-a_v}/W$ with the word fixed to $x_v$. A flag of zero uses the free law with density $\nu_{i,d}$. Both choices include the flip probabilities. Write $Y=(Y_1,\ldots,Y_k)$. Under consideration is the distribution proportional to the product of these local factors, times $2^{C\binom d2}|G|$ evaluated on the flipped words, restricted to $E$. Its flag marginal is exactly the one defining $H$.
+
+For any cut $S,S^c$ of the groups we claim
+\begin{equation}\label{eq:cut}
+ \II(Y_S;Y_{S^c})\le I:=\log((k+1)q)+2h.
+\end{equation}
+Before restricting to $E$, keep \emph{all} size-$d$ subsets of the bag and use the signed value $G$. The matrix of weights across this cut has rank at most $(k+1)q$. Each generator is a product across groups, and the size constraint splits into at most $k+1$ cases for the number of left flags. Divide by the sum of the absolute entries and write $B$ for the resulting signed matrix. Put $r_u=\sum_v |B_{uv}|$ and $c_v=\sum_u|B_{uv}|$. Omit zero margins. The matrix of entries $B_{uv}/\sqrt{r_uc_v}$ has operator norm at most one. Indeed, Cauchy--Schwarz with weights $|B_{uv}|$ bounds each bilinear form on unit vectors by one. Hence
+\[
+ \sum_{u,v}\frac{|B_{uv}|^2}{r_uc_v}\le (k+1)q.
+\]
+The fraction of absolute mass retained in $E$ is at least its global probability $p$. If $P'$ is the restricted, renormalized absolute matrix, Jensen's inequality gives
+\begin{align*}
+ \II(Y_S;Y_{S^c})&\le\KL(P'\,\|\,r\otimes c)\\
+ &\le\log\sum_{u,v}\frac{(P'_{uv})^2}{r_uc_v}
+ \le \log((k+1)q)+2h.
+\end{align*}
+Here relative entropy uses base two. The first inequality follows by subtracting the two nonnegative marginal divergences. This argument never requires low rank of the entrywise absolute matrix.
+
+\subsection{Conditioning on a Random Subset}
+
+Take $S$ by including each index independently with probability $1/2$. Condition on $S$ and $Y_S$. Write $S_t$ for the choice with inclusion probability $t$ and $f(t)=\EE\HH(Y_{S_t})$. Its derivative is the sum of the mean conditional entropies of each variable given the random subset of the other variables. This follows by differentiating in one inclusion probability at a time. Each term is nonincreasing by coupling nested subsets and using that conditioning reduces entropy. Thus $f$ is concave.
+
+The total correlation of a joint distribution is the sum of its marginal entropies less its joint entropy, equivalently its relative entropy to the product of its marginals. The average remaining total correlation after the conditioning is
+\begin{align*}
+ &\EE_S\left[\sum_{i\notin S}\HH(Y_i\mid Y_S)-\HH(Y_{S^c}\mid Y_S)\right]\\
+ &\quad=\tfrac12 f'(1/2)-\HH(Y)+f(1/2)\\
+ &\quad\le 2f(1/2)-\HH(Y)\le I .
+\end{align*}
+We used $f(0)=0$, symmetry between the halves and \eqref{eq:cut}. The same upper bound applies to the average conditional total correlation of the remaining flags by data processing. Write $z_i=\PP(D_i=1\mid S,Y_S)$ for $i\notin S$. We have
+\begin{align}
+ H/2-3I/2&\le\EE_S\HH(D_{S^c}\mid Y_S)\nonumber\\
+ &\le \EE\sum_{i\notin S}h_2(z_i)\le H+I ,\label{eq:flags}
+\end{align}
+where $h_2$ is binary entropy. In fact the two halves of the flags have mean entropy at most $(H+I)/2$ each. Revealing the flags on $S$ leaves at least $H-(H+I)/2$ on average, and revealing the additional variables there costs at most $I$. The upper estimate follows by adding the total correlation bound to the remaining joint flag entropy.
+
+Given this conditioning, draw two independent copies of the remaining variables. At each coordinate record the sum of the two flags. If the flags agree, store both values in the original order. If they disagree, store the two values in flag order, forgetting which sample had flag one. Let $U$ be this record and $A$ the vector of erased orientations. Let $b$ be the number of erased bits.
+
+Replace both draws by the product of their conditional one-coordinate marginals. Under that law the erased orientations are independent fair bits given the record and the conditioning. The divergence of the actual pair from this comparison is twice the conditional total correlation. The chain rule for relative entropy therefore gives
+\begin{equation}\label{eq:orientlow}
+ \HH(A\mid U,S,Y_S)\ge\EE b-2I.
+\end{equation}
+Also $\EE b=\EE\sum_{i\notin S}2z_i(1-z_i)$. The inequalities
+\[
+ 2z(1-z)\le h_2(z)\le c_1\,\log k\,2z(1-z)+1/k
+\]
+hold uniformly for large $k$ and an absolute constant $c_1$. For the upper bound split off $\min(z,1-z)<k^{-2}$ and use $h_2(z)\le z\log(e/z)$ on the smaller argument otherwise. Thus
+\begin{equation}\label{eq:orientlength}
+ (H/2-3I/2-1)/(c_1\log k)\le\EE b\le H+I .
+\end{equation}
+
+\subsection{Swapping the Flags}
+
+Fix the conditioning and a supported record. For each orientation $A\in\{0,1\}^b$ form the two full outputs. Put $g(A)$ equal to the product of the two signed evaluations of $G$. A single pin in one evaluation tests a set of fixed coordinate choices at the differing groups. At each such group it accepts either both alternatives, one alternative, or neither. Thus $g$ is a sum of at most $q^2$ signed cylinders on the orientation cube.
+
+Call an orientation admissible if both flag sets are in $E$. The conditional probabilities of admissible orientations are proportional to $|g(A)|$. Indeed the local weights are unchanged under swapping, and both flag counts are fixed to $d$. The number $b$ is even and all admissible orientations have $b/2$ ones, with a one indicating that the first sample receives the occupied flag. An orientation with $b/2+j$ ones has flag counts $d+j,d-j$. The product of the quadratic multipliers increases by $2^{Cj^2}$ while the other local factors stay fixed if the free densities remain frozen at $d$.
+
+Except for records and conditioning of total probability $O(k^{-3})$, simultaneously for all nonzero offsets $j$,
+\begin{equation}\label{eq:off}
+ \frac{\sum_{|A|=b/2+j}|g(A)|}
+      {\sum_{A\text{ admissible}}|g(A)|}
+ \le 2^{-Cj^2+2h+O(\log k+|j|)} ,
+\end{equation}
+where $|A|$ is Hamming weight. To show this, fix $S$ and write $s$ for the values of $Y_S$. Denote the unnormalized total weight over bag subsets of size $d+j$ with those values by $Z_j(s)$, using the multiplier for the changed size but free densities frozen at $d$. Denote the corresponding mass restricted to $E$ by $Z_E(s)$. Set the mass of an infeasible size to zero. Each frozen free density is at most $1+C|j|/W$ times the proper one by~\eqref{eq:free}. For either draw the factor is at most $(1+C|j|/W)^k\le \exp(2^{-200}|j|)$. Since the full norm includes all these bag subsets,
+\[
+ \EE_{s\mid E}\frac{Z_j(s)}{Z_E(s)}
+ \le p^{-1}(1+C|j|/W)^k\le2^{h+O(|j|)}.
+\]
+The average is over supported $s$. Markov's inequality with factor $k^6$ and a union bound control every offset. Given $s$, the mean over $U$ of the left side of \eqref{eq:off} is at most
+\[
+ 2^{-Cj^2}\frac{Z_j(s)Z_{-j}(s)}{Z_E(s)^2}.
+\]
+Indeed the probability of a record contains its sum of admissible absolute weights, which cancels the denominator. The altered orientations of supported records inject into ordered pairs of the two changed sizes. A second use of Markov with factor $k^6$ and a union bound proves \eqref{eq:off}.
+
+\subsection{A Parity Obstruction}
+
+Normalize $g$ to make the admissible absolute sum one. On a record obeying \eqref{eq:off} put
+\begin{align*}
+ t&=\left\lceil\sqrt{1000(b+h+\log k)/C}\right\rceil,\\
+ P(j)&=\prod_{u=1}^t(1-j^2/u^2)^2,\\
+ a&=\lceil20(\log(q+1)+t+1)\rceil .
+\end{align*}
+With $j(A)=|A|-b/2$, we obtain
+\begin{equation}\label{eq:tailP}
+ \sum_{j(A)\ne0}g(A)^2 P(j(A))\le 2^{-30 b}.
+\end{equation}
+All nonzero offsets through $t$ vanish. For larger offsets, the squared sum of absolute values in \eqref{eq:off} bounds the sum of squares. Also $\log P(j)\le4t\log(k+1)$ there. Since $t<|j|$ and $Cj^2\ge1000(b+h+\log k)$, the quadratic loss absorbs this last term, the factors in \eqref{eq:off}, and the at most $2k$ offsets. If $t$ covers every offset, the left side is zero.
+
+Consider the admissible orientations with $|g(A)|\ge2^{-3b}$. The omitted conditional mass is at most $2^{-2b}$. We claim that this family fails to realize all patterns on every set $J$ of $16a$ coordinates. This is immediate if $b<16a$. Otherwise suppose all patterns occur. Use the vector $v(A)$ of square-free monomials of degree $a$ in the coordinates of $J$, with dimension $D=\binom{16a}a$. For each $a$-subset of $J$ there is a middle-slice observation with ones precisely there on $J$ and $|g(A)|\ge2^{-3b}$. It evaluates to the corresponding unit vector. Consequently the quadratic form
+\[
+ Q(z)=\sum_A (-1)^{j(A)} g(A)^2P(j(A))\langle z,v(A)\rangle^2
+\]
+is strictly positive for every nonzero $z$. At a witness to a largest-magnitude coefficient the contribution is at least $2^{-6b}\norm{z}_\infty^2$. All other middle-slice terms are nonnegative. Since $|\langle z,v(A)\rangle|\le D\norm z_\infty$, the terms of opposite parity cost at most $D^2 2^{-30b}\norm z_\infty^2$ by~\eqref{eq:tailP}. This is strictly smaller since $D\le 2^b$.
+
+But $g^2$ is a sum of at most $q^4$ signed cylinders. On one such cylinder the remaining polynomial in the sum for $Q$ has degree at most $2a+4t$. If the cylinder leaves more coordinates than that free, its contribution is zero. In each monomial a free coordinate is absent, and toggling it reverses parity. All other cylinders together contain at most $q^4 2^{2a+4t}$ points. This is smaller than $16^a\le D$, using $\binom{16a}a=\prod_{i=0}^{a-1}(16a-i)/(a-i)$. Some nonzero $z$ is orthogonal to their evaluation vectors, contradicting positivity. This proves the claim.
+
+\subsection{From Patterns to Entropy}
+By the Sauer--Shelah bound~\cite{sauer,shelah}, a family in $\{0,1\}^b$ that cannot realize all patterns on any $r$ sites has size at most $\sum_{i<r}\binom bi$. To see this, take the union and intersection of its two sections at the last bit. The union cannot shatter $r$ sites and the intersection cannot shatter $r-1$ sites. Their sizes sum to the original size, giving the claim by induction. Here the large-weight family has size at most $(b+1)^{16a+1}$. Including the small omitted mass costs at most $1+b2^{-2b}$ extra bits. The empty orientation has entropy zero. Exceptional records contribute $O(k^{-2})$ on average. Using concavity of the square root in~\eqref{eq:orientlength}, together with $q=2^{L^2}$ and $\log k\le L$, gives
+\[
+ \HH(A\mid U,S,Y_S)
+ = O\left(L^3+L\sqrt{\frac{H+I+h+L}{C}}\right).
+\]
+Combining~\eqref{eq:orientlow} and~\eqref{eq:orientlength} with $I=O(L^2+h)$ gives
+\[
+ H\le O\left(L^4+Lh+L^2\sqrt{\frac{H+h+L^2}{C}}\right).
+\]
+Since $C\ge L^7$, the coefficient of $\sqrt H$ is $O(L^{-3/2})$. Absorbing that term by the arithmetic--geometric mean inequality proves~\eqref{eq:entropygoal} with an absolute constant, as required.
+\end{IEEEproof}
+
+Fix $D_0\ge10^4c$ from now on. In particular, the $2^{O(L^6)}$ choices of a maximal clique are absorbed by the tail at the cutoff $J_*=D_0L^7$.
+
+
+\section{Simulating a Batch of Queries}\label{sec:sim}
+
+The simulator sees an induced graph of members and keeps a record of failed clique tests. For each basis vector we evaluate contributions from known cliques exactly, expose the outcomes of tests with large coefficients and estimate the sum of all remaining significant terms without learning their outcomes. The simulator's local computation is unrestricted, so it can enumerate every potential clique consistent with its record.
+
+\subsection{The Conditional Law of the Unexposed Bits}
+
+At the start of a round let $K$ contain the known members together with their induced graph. Initially $K$ is empty. It will have at most $N$ vertices and no induced four-cycle, or simulation stops. The history contains the algorithm's seed, all requests and simulated replies so far, the results of the tests already made, and all graph exposures. A test specifies a known clique $D$ and a set $U$ of outside vertices in distinct groups disjoint from those of $D$. Its event requires all memberships in $U$, all edges within $U$ and all edges from $U$ to $D$. A negative test forbids this event.
+
+Our invariant is that, conditional on the auxiliary history, the unexposed primitive bits have their original product law conditioned on the conjunction $E_0$ of the residual negative tests. This event is decreasing in those bits. The product correlation inequality gives
+\begin{equation}\label{eq:decreasing}
+ \EE_0 X:=\EE[X\mid E_0]\le\EE X
+\end{equation}
+for any nonnegative increasing function $X$ of the unexposed bits. Here and below an expectation without the subscript in a fixed history refers to the unrestricted product law. For completeness, two coordinatewise increasing functions on independent bits have nonnegative covariance by induction. Condition on one bit, apply induction to the remaining bits, then use the one-bit covariance identity $p(1-p)(f_1-f_0)(g_1-g_0)$ for the conditional means. Reversing monotonicity for one factor gives \eqref{eq:decreasing}.
+
+The invariant is exact. In particular it does not involve conditioning on success of Lemma~\ref{lem:int} or of any approximation in the proof. We charge the failure of the simultaneous graph event only under the original marginal law of the graph. As in Section~\ref{sec:prior}, the list defining $V$ is now specified by the previous requests and the current batch.
+
+\subsection{Selecting the Tests}
+
+The function $Z$ in~\eqref{eq:Z} is a norm by positivity of the empty-clique contribution. It is computable from $K$. Take a determinant-maximizing unit basis in this norm as in \eqref{eq:hi}. It has at most $q_0$ members. Choose deterministically for each possible list and graph. Fix one basis member $G$ with $Z(G)=1$. In the proxy \eqref{eq:coreproxy}, write a potential core $A=D\cup U$ with $D\subseteq K$ a clique and $U$ outside, and put $d=|D|$ and $t=|U|$. The known-only terms ($t=0$) are computable. For $t\ge1$ each term has the form $c_A\one_{\text{test}(D,U)}$ where $c_A=b_AH_A(G)$ is deterministic given the history, using~\eqref{eq:weight} also for a potential clique. Write $c_A^{\mathrm{abs}}=b_AH_A(|G|)\ge|c_A|$ and $j_D=\lfloor\log(1/P_D)\rfloor$.
+
+\subsubsection{Excluding unlikely vertices}
+Omit any term having an outside vertex with
+\begin{equation}\label{eq:low}
+ e_v<Cd-j_D-L_0 .
+\end{equation}
+For fixed $D$, group and rate $a$, the expected number of such members adjacent to $D$ under the product law is at most
+\begin{align*}
+ &2^{a-Cd}\PP_u\{b_i(u)>a-Cd+j_D+L_0\}\\
+ &\qquad\le 2(q_0+1)2^{-j_D-L_0}
+\end{align*}
+by~\eqref{eq:hi}. Sum over groups and rates and use $\sum_D 2^{-j_D}\le2$. By~\eqref{eq:decreasing} the conditional probability of a realized omission is at most $4kW(q_0+1)2^{-100L^3}$ per basis member.
+
+\subsubsection{An envelope for all other terms}
+Deletion of an outside vertex must not decrease $\Phi$. Hence $e_v\le C(d+t-1)+L_0$, so for a fixed outside word the number of permitted rates after the omission is at most $Ct+2L_0+j_D+2$. For fixed $D,t$ we obtain
+\begin{align}
+ &\sum_{U:\,|U|=t} c_{D\cup U}^{\mathrm{abs}}\,\PP_0(\text{test}(D,U))\nonumber\\
+ &\qquad\le P_D\binom kt\left(\frac{Ct+2L_0+j_D+2}{W}\right)^t .
+ \label{eq:envelope}
+\end{align}
+Indeed, \eqref{eq:decreasing} permits use of the product law. The membership and edge probabilities cancel the extra factors in $b_A/b_D$, leaving $2^{-Mt}/W^t$ over new words. Bound $H_A(|G|)$ by its free version. Densities at $d+t$ are bounded by those at $d$, and on the newly averaged groups the corresponding free density at $d$ is at least one. Counting rates proves the inequality since $Z(G)=1$. Each known-only term is bounded by $P_D$. The same envelope holds under the original product law.
+
+For fixed $D$, summing \eqref{eq:envelope} over positive $t$ costs at most
+\[
+ O(1)P_D\exp\!\left(O\big(k(j_D+L_0+1)/W\big)\right).
+\]
+Use $\binom kt\le k^t/t!$ and split the two parts of the numerator with $(a+b)^t\le2^t(a^t+b^t)$. The $Ct$ part yields a geometric series of ratio at most $2e\,2^{-200}$. Discard the positive-$t$ terms with $j_D>J_*$. Lemma~\ref{lem:tail} bounds their expected absolute sum by $2^{-200L^6}$. In detail, the correction to the exponent from the exponential factor is $O((j_D+L_0+1)/(2^{200}C))$. For $j>J_*$ it is at most $j/(2cL)$. The remaining geometric tail starts at $J_* /(2cL)\ge5000L^6$, whereas $2\log(N+1)=224L^6+o(1)$.
+
+If $j_D\le J_*$ and $t\ge1$, then $Ct+2L_0+j_D+2\le2Ct$ by the choice of $A_0$. Equation~\eqref{eq:envelope} is at most $P_D(2e\,2^{-200})^t$. Discarding $t>T$ costs less than $2^{-190L^3}$ in expectation. By Markov's inequality the combined absolute weight of both tails is at most $2^{-5L^3}$ except with negligible probability. The expected absolute weight after the omission in~\eqref{eq:low}, including the two tails and all known-only terms, is at most three under either law.
+
+\subsubsection{Heavy tests}
+Among the remaining tests with $1\le t\le T$ call those with $|c_A|\ge\tau$ heavy. Determine \emph{all} such tests for all basis vectors before any exposure. Check them simultaneously. Their expected number of positives, counted with multiplicity, is at most $3q_0/\tau$. Stop if more than $2^{111L^6}$ occur. Markov's inequality makes this exception negligible. Adjoin all their vertices to $K$ and expose the induced graph. Across $r_*$ rounds the resulting vertex count is at most $r_*T2^{111L^6}<N$ on paths that have not stopped. We will use the true contributions of the positive heavy tests and a deterministic estimate of the aggregate light contributions. The latter is computed from the history before this exposure.
+
+\subsection{Residual Tests and Overlap Counts}
+
+\begin{lemma}[Completions]\label{lem:completion}
+Group the retained tests by basis member and exact anchor. Fix a family and a set of outside vertices. Count only tests in that family whose outside portion contains this entire set. Grant all memberships, internal edges and edges to the anchor for the specified vertices. Under the product law the sum of probabilities of the remaining requirements over completions is at most $B_0$. This also holds when prescribing the exact intersection with a longer supplied list, granting only that intersection.
+\end{lemma}
+
+\begin{IEEEproof}
+Let $j$ be the number of vertices still required in a prospective core $A$. Deleting all of them must not lower the objective. Hence
+\[
+ \sum_{i\text{ new}}a_i-Cj(|A|-j)-C\binom j2
+ \le j L_0+\sum_{i\text{ new}} b_i(x_i) .
+\]
+At fixed positions and rates this bounds the product probability of the remaining requirements by $2^{-Mj+jL_0}\prod_{i\text{ new}}2^{b_i(x_i)}$. Summing all the new words gives at most $2^{jL_0}(2(q_0+1))^j$ by \eqref{eq:hi}. There are at most $(kW+1)^{T+1}$ ways to pick their positions and rates, including arbitrary $j\le T$. The logarithm of the completion bound is at most
+\begin{align*}
+ &TL_0+T\log(2(q_0+1))+(T+1)\log(kW+1)\\
+ &\quad=100L^6+O(L^5)<\log B_0 .
+\end{align*} For $j=0$ there is at most one completion. Imposing a specified exact intersection only removes choices for the other words.
+\end{IEEEproof}
+
+\subsubsection{Preservation of the record}
+Positive tests now involve only known bits. For each negative test discard it if any exposed requirement failed. Otherwise the exposed part enlarges the old anchor by a clique joined to it. The test on the remaining vertices forbids their joint memberships and edges to each other and the enlarged anchor. At least one outside vertex remains on every possible history for such a test. The new replies will be generated only from the resulting record and independent random seeds (Section~\ref{sec:gaussian}). Thus observation of their values does not further restrict the unexposed bits, proving the invariant by induction.
+
+For a surviving older negative family retain the original list, anchor and basis member. Classify by the exact portion of its outside set that has since been supplied. For each portion the completion estimate uses the \emph{original} deletion test and sensitivity functions. The residual tuple plus that portion determines the original tuple. A supplied portion of a surviving negative test must be a clique in $K$. By the maximal-clique count in Lemma~\ref{lem:tail}, there are at most $(N+1)^2(k+1)^T$ possible portions. Indeed, each is a subset of at most $T$ vertices of a maximal clique of size at most $k$. The original cutoff allowed at most $2^{J_*+1}$ anchors per basis member because each had mass greater than $2^{-J_*-1}$. At any round the number of old negative and current candidate families is therefore at most
+\begin{equation}\label{eq:families}
+ (r_*+1)q_0\,2^{J_*+1}(N+1)^2(k+1)^T\le F_* .
+\end{equation}
+The logarithm on the left is at most $D_0L^7+O(L^6)$. This argument is inductive in the rounds. It uses only the absence of induced four-cycles in the graph before the current exposure.
+
+\begin{lemma}[Revealed graph]\label{lem:growth}
+Except with negligible probability, each exposure keeps the graph free of induced four-cycles and increases its maximum clique size by at most $T$.
+\end{lemma}
+
+\begin{IEEEproof}
+Fix the history just before a batch. Consider an ordered list of at most $r=4$ positive tests in it. Start with the old induced graph and successively add just the required cliques. A requirement on an edge with both endpoints already present, neither fixed as an internal fact of the old graph nor previously required, costs an additional factor $2^{-C}$ under the product law. We call that an extra edge. An edge appearing at the end between listed vertices or between a listed vertex and the old graph, beyond those internal or required, also costs this factor.
+
+For any such list, absent extra edges, each new clique intersects the current graph in a clique and its new vertices have no other old neighbors. An induced four-cycle cannot be created. Indeed, a vertex appearing last on such a cycle has its two cycle neighbors joined. Every clique involving a new vertex lies in one of the added cliques by considering a last-added vertex of that clique. Thus it contains at most $T$ vertices outside the old graph.
+
+To bound the cost of extra edges, classify the exact intersection of each test with at most $rT$ earlier new vertices and use Lemma~\ref{lem:completion} with those vertices granted. For a new required edge on already supplied endpoints, the grant omitted its cost. Reinsert the factor $2^{-C}$ at a distinguished violating step. If the extra edge appears only at the end, specify its endpoints instead. The witness count times probabilities is bounded by
+\begin{align*}
+ &O\left(r^2(N+rT)^2(F_*B_0\,2^{rT})^r2^{-C}\right)\\
+ &\qquad\le2^{-C+8D_0L^7+O(L^6)}\le 2^{-C/2}.
+\end{align*}
+In this calculation take the union over positive requirements, without demanding absence of any other edge or event. Which edges have already been required is determined by the ordered list and the old graph. Thus the event being bounded is increasing and \eqref{eq:decreasing} applies.
+
+If the enlarged graph contains an induced four-cycle, choose one witnessing positive test per new vertex of that cycle. At most four tests suffice, and the induced graph on the old vertices and the selected additions still contains that cycle.
+
+For a clique with a set $S$ of more than $T$ new vertices, two tests suffice. Choose a positive test with new portion $A$ maximizing $|S\cap A|$. There is an $x\in S\setminus A$ in a second new portion $B$. If $S\cap A\subseteq B$, the second test has strictly larger intersection with $S$. Thus there is a $y\in(S\cap A)\setminus B$. The edge $xy$ is present but neither test requires it. This is an extra edge relative to this pair even if another positive test requires it. Hence either obstruction implies one of the events counted above. A union bound over rounds completes the proof.
+\end{IEEEproof}
+
+\section{Concentration Conditional on Rare Histories}\label{sec:posterior}
+
+We must estimate the total weight of light occurrences without revealing which ones happened. Such events may share bits even at different anchors. An additive approximation before conditioning could become useless after dividing by the small probability of a long negative record.
+
+Fix a basis member and one sign of the coefficient. For each anchor $D$ let $R_D$ be the sum of absolute coefficients times their test indicators over the light terms of that sign at $D$. Let $E_D$ denote the conjunction of past negative tests whose current anchor is $D$. A missing sum is zero and a missing conjunction is true. Put
+\[
+ R_{\mathrm{light}}=\sum_D R_D,\qquad
+ m_*=\sum_D \EE[R_D\mid E_D].
+\]
+The simulator computes the second quantity by finite summation under the independent product law separately for each anchor. It uses no new observations. Decreasing conditioning and the envelope in Section~\ref{sec:sim} give $m_*\le3$.
+
+\subsection{Comparison With Independent Copies}
+
+First make the primitive bits independent across anchors and for each anchor condition only on its own $E_D$. In this experiment the sum has mean $m_*$ and variance at most
+\begin{align}
+ \sum_D \EE[R_D^2\mid E_D]&\le\sum_D\EE R_D^2\nonumber\\
+ &\le 3\tau 2^T B_0\le2^{-7L^6}.\label{eq:variance}
+\end{align}
+The first inequality uses monotonicity of the squares. For the second one, condition under the product law on the success of one specified test at an anchor. Sum the expected counts of second tests at this anchor in the current family. There are at most $2^T$ ways to specify their exact intersection with the first test, and Lemma~\ref{lem:completion} applies to each, including complete overlap. Each second coefficient costs at most $\tau$. Sum the first contributions using the unconditional absolute bound three.
+
+For two tests at different anchors a shared primitive bit requires a shared outside vertex. This is also true of residual negative tests since both outside sets are disjoint from the current known graph. Order such a pair so some vertex $v$ of the second anchor does not belong to the first. Its edge to any common outside vertex is still unexposed and was not required by the first tuple. Lemma~\ref{lem:completion} grants the edge in the count of the second family. Restore its factor $2^{-C}$. Counting the two orders, families and intersections, the sum of joint product probabilities of all such intersecting pairs is bounded by
+\begin{equation}\label{eq:pairs}
+ 2F_*^2B_0^2\,2^T2^{-C}\le 2^{-C/2}.
+\end{equation}
+Charging each pair once for each shared bit costs only a further factor $O(k^2)$. The logarithm even with this factor is at most $-C+4D_0L^7+O(L^6)\le -C/2$. These pairs may include one or two earlier negative requirements. The occurrences being counted are their underlying positive tests.
+
+\begin{lemma}[Splitting a shared bit]\label{lem:split}
+Let $f,g$ be nonnegative decreasing functions of independent bits, with a common bit of bias $p\le 1/2$. For its values zero and one denote the respective sections by $f_0,f_1,g_0,g_1$. Let $F,G$ be increasing events on the remaining bits necessary for a change in $f,g$, respectively. If $S$ is the expectation of $fg$ and $D$ its expectation after giving the two factors independent copies of this bit, then
+\[
+ D\le S\le (1+2p\,\PP(F\cap G))D .
+\]
+\end{lemma}
+
+\begin{IEEEproof}
+The exact difference is
+\[
+ S-D=p(1-p)\EE[(f_0-f_1)(g_0-g_1)].
+\]
+The integrand lies between zero and $f_0g_0\one_{F\cap G}$. The product $f_0g_0$ is decreasing, so its mean against this indicator is at most $\EE(f_0g_0)\PP(F\cap G)$ by the product correlation inequality. Further, $D\ge(1-p)^2\EE(f_0g_0)$ by keeping the two zero branches. Now $p/(1-p)\le2p$, giving the claim even for $D=0$.
+\end{IEEEproof}
+
+\subsubsection{Applying the comparison}
+For $s=0,1,2$ take the factors $f_D=\one_{E_D}\exp(-sR_D)$. Separate one anchor from the rest, bit by bit, and continue with the remaining anchors. At each step take $f$ to be the separated factor and $g$ the product still sharing the bit with it. A necessary event for a change on either side is that some underlying test on that side using the bit has all its other requirements met. This event is increasing even after partial duplication.
+
+For each pair of triggering tests the probability that both have passed all other requirements, times $p$, is at most the original probability of their joint occurrence. Duplicating other common primitive bits can only decrease this probability. A union bound in Lemma~\ref{lem:split} charges each pair once per common bit. Using \eqref{eq:pairs} and $1+u\le\exp(u)$ gives
+\begin{equation}\label{eq:split}
+ Z_s'\le Z_s\le(1+\delta)Z_s',\qquad \delta=2^{-C/4},
+\end{equation}
+where $Z_s=\EE\prod_D f_D$ and $Z_s'=\prod_D\EE f_D$. In particular the comparison is relative at $s=0$, when the product records all prior failures. Both $Z_0,Z_0'$ are positive on a possible history.
+
+\subsection{Transferring the Concentration}
+
+For $s=1,2$, dividing the comparisons by that at zero yields
+\[
+ \left|\EE_0 e^{-sR_{\mathrm{light}}}-Z_s'/Z_0'\right|\le\delta .
+\]
+Indeed the ratio can change by at most a factor $1+\delta$ in either direction and the two conditional means lie in $[0,1]$. In the separate-copy experiment $e^{-x}$ is one-Lipschitz on $x\ge0$. By \eqref{eq:variance} the mean squared difference from $e^{-m_*}$ is at most $2^{-7L^6}$. Comparing the first two exponential moments under the original conditioning therefore gives
+\[
+ \EE_0\big(e^{-R_{\mathrm{light}}}-e^{-m_*}\big)^2
+ \le 2^{-7L^6}+3\delta .
+\]
+When $|R_{\mathrm{light}}-m_*|>u$ the absolute exponential difference is at least $e^{-3}(1-e^{-u})$ since $m_*\le3$. Markov's inequality at $u=2^{-5L^3}$ makes that failure negligible even summed over both signs and over the full basis and all rounds.
+
+\begin{proposition}[Linear estimates from the record]\label{prop:estimate}
+With negligible failure over the auxiliary path, every active round admits the estimate \eqref{eq:goal} computed from the exposed information, while the graph satisfies the bounds of Lemma~\ref{lem:growth}.
+\end{proposition}
+
+\begin{IEEEproof}
+For a basis member evaluate the known-only contributions exactly, add the signed coefficients for successful heavy tests, and add the difference between the two separate estimates $m_*$ for the positive and negative light terms. All estimates of light terms use the record \emph{before} observing the current heavy outcomes. The approximation errors are charged at that time. No conditional concentration claim after those outcomes is necessary.
+
+The preceding bounds on omissions, tails and light terms, followed by \eqref{eq:coreproxy}, give error at most
+\[
+ 3\cdot 2^{-5L^3}+4\gamma\LL(|G|).
+\]
+To control the second term for each basis member apply the proxy to $|G|$. This does not assert that $|G|\in V$. The simultaneous estimates explicitly include the absolute integrals of members of $V$. Apart from the negligible low-category omissions, the absolute proxy including its two tails has conditional expected weight at most three. It is at most $2^{2L^2}$ except with probability $3\cdot 2^{-2L^2}$ per member by Markov's inequality. On the simultaneous graph event,~\eqref{eq:coreproxy} then gives $\LL(|G|)\le2^{3L^2}$. As $\gamma=2^{-10L^3}$, each basis error is at most $2^{-4L^3}$ for large $n$.
+
+Extend linearly to all $G\in V$. Each coefficient in the chosen basis is at most $Z(G)$ in magnitude, by the determinant construction. The factor in passing from basis errors to a general error is at most $q_0 Z(G)\le2q_0\LL(|G|)$ by \eqref{eq:Z}, yielding \eqref{eq:goal}. The only graph facts used to compute the estimate are the tests, exposed graph and recorded restrictions. Uniform estimates in the proof are charged to the original graph marginal. All other failure probabilities just used survive a union bound over the actual basis and rounds along the simulation.
+\end{IEEEproof}
+
+\section{Coupling Exact Adaptive Replies}\label{sec:gaussian}
+
+We now specify how to give new replies with the estimates of Proposition~\ref{prop:estimate}. First consider deterministic policies measurable in the real answers. Randomized policies may be handled by freezing their coins. In Section~\ref{sec:lattice} we remove the need for joint measurability on continuous observations.
+
+\begin{lemma}[Transcript comparison]\label{lem:tv}
+For any measurable policy capped at $m$ rows and $r_*$ rounds, the joint laws of graph and transcript in the true experiment and the simulator are within $o(1)$ total variation, uniformly over such policies.
+\end{lemma}
+
+\begin{IEEEproof}
+Work first with untruncated Gaussian seeds. Keep raw replies, including the total, even when the algorithm only receives normalized ratios. For each round recompute $\wh{\LL}$ on both the past and the new rows. Use it in \eqref{eq:noise} to specify a \emph{joint Gaussian model} for these rows. Sample the new raw replies conditionally on the actual past raw values under this new model, using independent fresh randomness. This is the last step in the round, after the partial graph exposure and the computation of the linear estimate. All previous replies remain in place. If an observable size or graph cap fails, an independent-row covariance is singular, or linear identities are inconsistent, the simulator may stop and output a dummy answer. It never tests the unobservable accuracy condition \eqref{eq:goal}. On the intersection of the proved good events, Corollary~\ref{cor:stability} makes the conditional procedure well-defined.
+
+For a fixed secret graph, the true raw replies for any fixed row list are jointly Gaussian. Adaptivity does not introduce another conditioning constraint once all earlier observed rows and their values are specified. For instance, at each step partition by the finitely many possible earlier row lists. For a deterministic policy the subset following each list is determined solely by its observed values. One can use the ordinary Gaussian conditional law on that subset and iterate. Discard dependent rows for this calculation, choosing older independent rows first and restoring all dependent replies by linearity. The kernel agreement in Corollary~\ref{cor:stability} makes these identities exact under either model.
+
+\subsection{Comparison at One Matching Prefix}
+First whiten the true past. Then subtract the true regression on the past and whiten the true innovations. These affine coordinates on the independent joint row space give true mean zero and covariance identity. The transformation is lower block triangular, so the conditional law of the new coordinates can be compared at a fixed transformed past $z$. By Corollary~\ref{cor:stability}, the approximate mean has norm at most $\eps$ and the covariance is $I+E$ with $\norm E_{\mathrm{op}}\le\eps$. This is because the estimates hold for every linear combination of the original rows. The inverse past covariance block has norm at most $1/(1-\eps)$. Hence the conditional innovation covariance differs from the identity in operator norm by at most
+\[
+ \eps+\eps^2/(1-\eps)\le3\eps .
+\]
+The conditional mean has norm at most $\eps+\eps(\norm z+\eps)/(1-\eps)\le3\eps(1+\norm z)$. For a Gaussian with mean $v$ and positive covariance eigenvalues $1+u_i$ the divergence in nats to the standard Gaussian is
+\[
+ \tfrac12\norm v^2+\tfrac12\sum_i\big(u_i-\ln(1+u_i)\big).
+\]
+Using $|u-\ln(1+u)|\le2u^2$ for $|u|\le1/2$ and Pinsker's inequality bounds conditional total variation by $O(\eps(\sqrt m+1+\norm z))$.
+
+\subsection{Adaptive Choice of the Prefix}
+For any fixed independent past row list the standardized past is a linear transformation of the original Gaussian seed vector with orthonormal rows. Thus its norm is bounded by the entire seed norm simultaneously for every possible prefix, including adaptively chosen ones. By~\eqref{eq:maps} the dimension is at most $2^{L^2}$. Markov's inequality on the squared norm bounds the probability of a seed norm greater than $2^{L^2}$ by $2^{-L^2}$. This argument does not assume independence of the chosen rows from the seed.
+
+Couple the two experiments by first sharing the graph and the algorithm seed. At each matching prefix reveal the auxiliary information required by the simulator. Conditional on the fixed graph, this exposure is determined by the auxiliary history and the current batch. Use a maximal coupling of the two conditional laws of new answers. On mismatched paths continue both kernels with their own marginal laws. Conditional kernels for the true experiment use just its graph and actual past, and those on the auxiliary side use just its permitted information. Consequently the two experiments have their prescribed marginal distributions. The preceding seed exception is charged to the true marginal. Approximation failures and graph caps are charged to the auxiliary marginal. In particular we apply~\eqref{eq:decreasing} under the simulator's own law, before imposing any requirement that the two transcripts agree.
+
+Adding the one-step bounds costs $O(r_*\eps(\sqrt m+1+2^{L^2}))=o(1)$ outside the exceptional events. All error bounds are uniform in the policy. Replacing bad Gaussian seeds on the true side costs another negligible amount. Passing to normalized replies does not increase total variation.
+\end{IEEEproof}
+
+\begin{proposition}[Low success at small depth]\label{prop:capped}
+Under the graph prior, every such capped measurable algorithm has probability $o(1)$ of passing the test $\Bad$ of Section~\ref{sec:prior}.
+\end{proposition}
+\begin{IEEEproof}
+The known graph starts empty. Except with negligible probability its maximum clique size after $r_*$ rounds is at most $r_*T\le k/10$ by Lemma~\ref{lem:growth}. Fix a possible auxiliary history, including the algorithm's coins, so the output is fixed. In any group the fraction of uniform words agreeing with that output on at least $1/2+\theta/8$ of the bits is at most $\exp(-M\theta^2/32)$ by Hoeffding's inequality. Each potential vertex outside $K$ is a member with conditional probability at most $2^{a_v-M}$ by~\eqref{eq:decreasing}. Thus the chance of even one matching member outside $K$ is at most
+\[
+ kW2^{2W}\exp(-M\theta^2/32)\le kW2^{2W}e^{-4W}=o(1).
+\]
+Without such a member the test is impossible. Include the negligible probability of stopping at a cap of the simulator. Lemma~\ref{lem:tv} transfers the conclusion to the true experiment, since the graph itself is included in the comparison.
+\end{IEEEproof}
+
+\section{A Finite Prior With Dyadic Probabilities}\label{sec:lattice}
+A law on a common grid imposes arithmetic constraints on exact replies. For example, on three bits the sum of the three single-bit masses $\PP(X_i=1)$ minus the sum of the four odd-parity atom masses equals twice the mass of words of Hamming weight at least two. If the grid spacing is $h$, the difference belongs to $2h\ZZ$. Rounding each reply separately could violate this identity. We compare a rule that respects all earlier constraints to rounding one law in advance.
+
+\subsection{Rounding a List of Observations}
+Let $\mathcal H=\{x\in\RR^D:\sum_i x_i=1\}$, and write $\mathcal H_0$ for its parallel linear space. For $1/h\in\ZZ_{>0}$ let $\Lambda_h=\mathcal H\cap h\ZZ^D$. We allow signed coordinates during rounding. Write $\mathsf R(x)$ for a nearest point in $\Lambda_h$ in Euclidean norm. Given an ordered zero-one matrix $A$ with first row all ones, define $\mathsf O_A(Ax)$ by the following online procedure. Round each entry to the closest value compatible with all earlier rounded entries in $A\Lambda_h$. The first entry is one. Compatibility requires only the preceding rows, their rounded values and the current row. Break scalar ties downward and vector ties lexicographically.
+
+\begin{lemma}[Rounding on the mass hyperplane]\label{lem:round}
+Let $A$ have at most $m$ rows, and put $H_*=2D(m+1)^{m+2}$. Suppose $X$ is Gaussian on $\mathcal H$ with any mean there and covariance $\rho^2 I$ along $\mathcal H_0$, where $\rho>0$. Then
+\begin{equation}\label{eq:gridtv}
+ \TV\big(A\mathsf R(X),\mathsf O_A(AX)\big)
+ \le hH_*/\rho ,
+\end{equation}
+where the distance is between the laws of the displayed vectors. For every $x\in\mathcal H$, $\norm{\mathsf R(x)-x}_2\le hH_*$.
+\end{lemma}
+
+\begin{IEEEproof}
+Lift the online result to a map $\mathsf F(x)$ by taking the nearest point of $\Lambda_h$ whose image is $\mathsf O_A(Ax)$. This lift is only for analysis. It can use all the rows.
+
+\subsubsection{Bounding the displacement}
+Discard every row dependent on its predecessors. Its value is forced by the preceding rounded values and it imposes no new restriction on their preimages. Let $A'$ be the remaining matrix of rank $r$, with invertible submatrix $B$ on $r$ columns. Put $\Delta=|\det B|$. The lattice $A'\ZZ^D$ contains $\Delta\ZZ^r$ by the adjugate formula. At each row after the first, any compatible value can therefore be shifted by $h\Delta$ without changing the earlier entries or the total. The rounding error in each independent row is at most $h\Delta/2$.
+
+Adjust the $r$ pivot coordinates of $x$ over the reals using $B^{-1}$ to meet all rounded values. Each inverse entry is at most $r!/\Delta$ in absolute value, so this adjustment costs at most $hr^{3/2}r!/2$ in Euclidean norm. Let $x'$ be the result. Take one lattice point $z$ realizing the rounded values, which exists by compatibility. Then $x'-z\in\ker A'$. For each nonpivot column $A'_j$ let
+\[
+ u_j=\Delta(e_j-\iota B^{-1}A'_j),
+\]
+where $\iota$ inserts a vector in the pivot positions. These vectors are integral, belong to the kernel and span it over the reals. Cramer's rule gives $\norm{u_j}_2\le\sqrt{r+1}\,r!$. Expand $x'-z$ in the vectors $hu_j$ and round the coefficients to integers. The resulting displacement is at most $hD\sqrt{r+1}\,r!/2$. Added to $z$ the rounded combination lies in $\Lambda_h$ and realizes the prescribed values. The two displacements sum to at most $hH_*$. This proves the bound for $\mathsf F$, and hence for the unrestricted nearest point $\mathsf R$.
+
+\subsubsection{Comparing the two partitions}
+Write $F_0=\mathsf R$, $F_1=\mathsf F$. Both maps commute with translations by the lattice $\Lambda_h-\Lambda_h=h\ZZ^D\cap\mathcal H_0$. For the online rule this follows by induction on the rows, as every compatible set translates by the corresponding entry. Thus the fiber of $F_i$ above $z\in\Lambda_h$ is $z+C_i$ for a fixed measurable cell $C_i\subseteq\mathcal H_0$ of radius at most $hH_*$. The cells have the same volume $v$ because each family of translates partitions $\mathcal H$ under the same translation lattice. Equivalently, integrate the sum of translated indicators over one fundamental parallelepiped.
+
+Let $U_i$ be uniform on $C_i$ and independent of $X$. Then
+\begin{equation}\label{eq:dither}
+ F_0(X-U_1)\ \stackrel{\rm law}{=}\ F_1(X-U_0).
+\end{equation}
+Indeed if $f$ is the density of $X$ on $\mathcal H$, both probabilities at $z$ equal
+\[
+ \frac1v\int_{C_0}\!\int_{C_1}f(z+u_0+u_1)\,du_1\,du_0 .
+\]
+For a translation by $u\in\mathcal H_0$ the Gaussian divergence in nats is $\norm u_2^2/(2\rho^2)$. Pinsker's inequality and averaging give $\TV(X,X-U_i)\le hH_* /(2\rho)$. Apply the triangle inequality to~\eqref{eq:dither}, then project by $A$, to obtain~\eqref{eq:gridtv}.
+\end{IEEEproof}
+
+\subsection{Transferring the Transcript Bound}
+\begin{proposition}[Finite prior]\label{prop:finite}
+For $h=2^{-20nm}$ there is a finite prior on graphs and strictly positive laws in the image of $K_{\theta,[n_0]}$, with all masses in $h\ZZ$, such that the average target probability of $\Bad$ is $1-o(1)$. Every algorithm limited to $m-1$ pins and $r_*$ rounds has success probability $o(1)$ on $\Bad$ under this prior.
+\end{proposition}
+
+\begin{IEEEproof}
+Fix the graph, take $D=2^{n_0}$ and regard the raw functional $Y$ in~\eqref{eq:noise} as a vector of atom masses, before replacement of exceptional seeds. For an independent standard Gaussian vector $G\in\RR^D$ define
+\[
+ \sigma=2^{-10nm},\quad Y'=Y+\sigma G,\quad
+ t=\one^\top Y',\quad X=Y'/t .
+\]
+Here $\one$ is the all-ones vector, so $t$ is the perturbed total, nonzero almost surely. Our candidate law is $\mathsf R(X)$, with exceptions specified below.
+
+\subsubsection{Effect of the extra Gaussian}
+Fix a list $A$ of at most $m$ cylinder rows including the total first. For $F=A^\top u$, the standard deviation formula in Corollary~\ref{cor:stability} and~\eqref{eq:norm} give
+\begin{align*}
+ \sqrt{\Var(u^\top AY)}
+ &\ge \lambda L^{-2}2^{-L^3}\LL(|F|)\\
+ &\ge \kappa\norm{A^\top u}_2,\qquad
+ \kappa=\lambda L^{-2}2^{-L^3-n_0}.
+\end{align*}
+The second line uses the empty clique. Thus the covariance $\Sigma$ of $AY$ dominates $\kappa^2 AA^\top$ and is nonsingular on the range of $A$. On this range the mean squared norm of $\Sigma^{-1/2}\sigma AG$ is at most $m\sigma^2/\kappa^2$. Conditional on $G$ the change from $AY$ to $AY'$ is a translation in these whitened coordinates. Pinsker's inequality and Cauchy--Schwarz give
+\begin{equation}\label{eq:extra}
+ \TV(AY,AY')\le\sqrt m\,\sigma/(2\kappa).
+\end{equation}
+
+\subsubsection{Effect of the common grid}
+Conditional on $Y$ and $t$, the component of $G$ in $\mathcal H_0$ is still standard Gaussian there, by orthogonality. Thus $X$ has the law of Lemma~\ref{lem:round} with $\rho=\sigma/|t|$. Averaging the lemma gives
+\begin{equation}\label{eq:mesh}
+ \TV\big(A\mathsf R(X),\mathsf O_A(AX)\big)
+ \le hH_*\,\EE|t|/\sigma .
+\end{equation}
+Uniformly in the graph,
+\[
+ \LL(1)\le(1+W2^M)^k\,2^{C\binom k2}\le2^{3n},
+\]
+since $\log(1+W2^M)\le2M$ and $Ck^2\le kM$ by~\eqref{eq:params}. Hence $\EE|t|\le2^{4n}$ by~\eqref{eq:noise}. Also $\kappa\ge2^{-2n}$ and $H_*\le2^{2nm}$ for large $n$, since $L^3=o(n)$ and $\log m=O_B(\log n)$. There are at most $2^{3nm}$ ordered lists, including possible stopping lengths and batch boundaries, since a row has at most $3^{n_0}$ choices. The sum of~\eqref{eq:extra} and~\eqref{eq:mesh} over all lists is therefore $o(1)$, uniformly in the graph.
+
+\subsubsection{Positivity and the channel}
+On good original seeds let $\mu=Y/Y(1)$. By~\eqref{eq:slack}, $K^{-1}\mu\ge2^{-5n}$ pointwise for $K=K_{\theta,[n_0]}$, using the preceding bound on $\LL(1)$. With probability $1-o(1)$ all $|G_i|\le n$ by a union bound. Since $Y(1)\ge1$ on good seeds, on this intersection
+\begin{align*}
+ \norm{\mathsf R(X)-\mu}_\infty &\le hH_*+4Dn\sigma,\\
+ \norm{K^{-1}(\mathsf R(X)-\mu)}_\infty
+ &\le\theta^{-n_0}(hH_*+4Dn\sigma).
+\end{align*}
+Indeed $|t-Y(1)|\le Dn\sigma$ and each row of $K_{1/\theta}$ has absolute sum $1/\theta$. The second bound is $o(2^{-5n})$ because $\theta\ge n^{-1/2}$ and $m/\log n\to\infty$. Thus the inverse remains positive. The first bound summed over all $D$ atoms is $o(1)$, so the target probability of $\Bad$ remains $1-o(1)$ on average. Replace exceptions by the uniform law, which lies on the same grid. This costs $o(1)$ once for the whole experiment. The resulting prior is finite because there are only finitely many graphs and nonnegative grid vectors of total mass one.
+
+\subsubsection{Adaptive lists}
+Freeze the algorithm's coins. In the continuous experiment take the total and raw replies, normalize each reply by the total, and perform online rounding before passing replies to the algorithm. Use a fixed order within each batch and a fixed default on invalid histories. No future row is needed. The resulting policy is measurable because the rounded histories are countable. Proposition~\ref{prop:capped} applies to this policy.
+
+For a fixed terminal list, following precisely that list and passing the test are events of its rounded replies and the fixed graph. Apply~\eqref{eq:extra} under normalization and online rounding, then~\eqref{eq:mesh} on these events. Sum over lists. This transfers the success bound to observations of the one law obtained by rounding the full vector in advance. Add the global cost of exceptional replacements only after this sum. The estimate is uniform in the frozen coins. Averaging over them now uses only the output and cost distributions on the individual instances of the finite prior.
+\end{IEEEproof}
+
+\subsection{From Capped Success to Expected Depth}\label{sec:conclude}
+\begin{IEEEproof}[Proof of Theorem~\ref{thm:lower}]
+Append $n-n_0$ independent fair bits to the hard law in Proposition~\ref{prop:finite}. The channel representation is preserved, and the new atom masses are multiples of $2^{-s_n}$ for $s_n=21nm$, since $20nm+n-n_0\le21nm$. In particular this grid is independent of $\theta$. A pin on the augmented instance requires at most one original pin and multiplication by a power of $1/2$. Projecting the output back onto the active bits cannot increase total variation distance.
+
+Truncate the sampler before any batch that would bring its query count above $m-1$, allowing one additional row for the raw total. Also truncate after $r_*$ rounds. On truncation use a fixed output. The probability of exceeding the query cap is at most $(1-\eta)/2$ by Markov's inequality on each input. Under the prior the untruncated success on $\Bad$ is at least $1-\eta-o(1)$, since each fixed graph gives an event controlled by total variation. The truncated success is $o(1)$. Thus, averaging over the prior,
+\begin{align*}
+ \PP\{R>r_*\}&\ge (1-\eta)/2-o(1),\\
+ \sup_{\mu}\EE_\mu R&\ge\big((1-\eta)/2-o(1)\big)r_* .
+\end{align*}
+The supremum can be taken over the restricted class alone. Under~\eqref{eq:regime}, the floors in~\eqref{eq:params} and Table~\ref{tab:params} change the bounds by at most constant factors. In particular $r_*=\Omega(\theta\sqrt n/L^{13/2})$. Recalling that $L=\lceil b_B\log n\rceil$ and handling the complementary regime by the floor of one proves~\eqref{eq:lower}.
+\end{IEEEproof}
+
+\section{Open Problems}\label{sec:open}
+What is the optimal logarithmic factor in the binary case? Our bounds differ by a factor of order $(\log n)^6$. In particular, it is open whether the $O(\sqrt{n/\log n})$ depth of the sampler can be improved by increasing the query budget from $O(n\log n)$ to a larger polynomial. On the lower-bound side, the loss comes from controlling signed combinations for all adaptive batches and from bounding the growth of overlapping cliques. It would be useful to know whether control of the signed combinations can be restricted to those needed on likely transcripts.
+
+The precision in Proposition~\ref{prop:finite} grows with the query budget. Can one exhibit a single sequence of grids with $O(n)$ binary digits per probability that gives exponent $1/2$ against every polynomial query budget? The proof above pays for all terminal lists simultaneously, even when a policy can visit only a small fraction of them.
+\section*{Acknowledgment}
+OpenAI GPT-6.3 Astra generated the initial lower-bound argument. OpenAI language models also contributed to the refinements of that argument, the upper bound, and the writing of all sections.
+
+\begin{thebibliography}{13}
+
+\bibitem{count}
+N. Anari, R. Gao, and A. Rubinstein,
+``Parallel sampling via counting,''
+in \emph{Proc. 56th Annu. ACM Symp. Theory Comput. (STOC)}, 2024, pp. 537--548,
+\href{https://doi.org/10.1145/3618260.3649744}{doi: 10.1145/3618260.3649744}.
+Full version: \href{https://arxiv.org/abs/2408.09442}{arXiv:2408.09442}.
+
+\bibitem{auto}
+N. Anari, C. Baronio, C. J. Chen, A. Haqi, F. Koehler, A. Li, and T.-D. Vuong,
+``Parallel sampling via autospeculation,''
+in \emph{Proc. 58th Annu. ACM Symp. Theory Comput. (STOC)}, 2026, pp. 1168--1179,
+\href{https://doi.org/10.1145/3798129.3800828}{doi: 10.1145/3798129.3800828}.
+Full version: \href{https://arxiv.org/abs/2511.07869}{arXiv:2511.07869}.
+
+\bibitem{matroid}
+S. Khanna, A. Putterman, and J. Song,
+``A near-optimal parallel algorithm for finding matroid bases,''
+2026,
+\href{https://arxiv.org/abs/2606.24845}{arXiv:2606.24845}.
+
+\bibitem{wen}
+C. Wen, W. Liang, J. Lu, and Z. Lin,
+``Serial depth of adaptive parallel sampling: Lower bounds and schedules for masked diffusion models,''
+2026,
+\href{https://arxiv.org/abs/2608.25505}{arXiv:2608.25505}.
+
+\bibitem{li}
+D. Li, B. Jin, and X. Wei,
+``Randomization beyond deterministic adaptivity in parallel sampling,''
+2026,
+\href{https://arxiv.org/abs/2610.03335}{arXiv:2610.03335}.
+
+\bibitem{kou}
+Y. Kou and Y. Wang,
+``Lower bounds for parallel diffusion sampling,''
+2026,
+\href{https://arxiv.org/abs/2610.09166}{arXiv:2610.09166}.
+
+\bibitem{info}
+A. M. Medina-Mardones, F. E. Rosas, S. E. Rodr\'iguez, and R. Cofr\'e,
+``Hyperharmonic analysis for the study of high-order information-theoretic signals,''
+\emph{J. Phys. Complex.}, vol. 2, 2021, Art. no. 035009,
+\href{https://doi.org/10.1088/2632-072X/abf231}{doi: 10.1088/2632-072X/abf231}.
+
+\bibitem{split}
+A. Anshu, V. K. Devabathini, and R. Jain,
+``Quantum communication using coherent rejection sampling,''
+\emph{Phys. Rev. Lett.}, vol. 119, no. 12, 2017, Art. no. 120506,
+\href{https://doi.org/10.1103/PhysRevLett.119.120506}{doi: 10.1103/PhysRevLett.119.120506}.
+
+\bibitem{hoeffding}
+W. Hoeffding,
+``Probability inequalities for sums of bounded random variables,''
+\emph{J. Amer. Statist. Assoc.}, vol. 58, no. 301, pp. 13--30, Mar. 1963,
+\href{https://doi.org/10.1080/01621459.1963.10500830}{doi: 10.1080/01621459.1963.10500830}.
+
+\bibitem{pid}
+A. Wigderson and A. Yehudayoff,
+``Population recovery and partial identification,''
+\emph{Mach. Learn.}, vol. 102, no. 1, pp. 29--56, Jan. 2016,
+\href{https://doi.org/10.1007/s10994-015-5489-9}{doi: 10.1007/s10994-015-5489-9}.
+
+\bibitem{cm}
+S. Chen and A. Moitra,
+``Beyond the low-degree algorithm: Mixtures of subcubes and their applications,''
+in \emph{Proc. 51st Annu. ACM Symp. Theory Comput. (STOC)}, 2019, pp. 869--880,
+\href{https://doi.org/10.1145/3313276.3316375}{doi: 10.1145/3313276.3316375}.
+
+\bibitem{sauer}
+N. Sauer,
+``On the density of families of sets,''
+\emph{J. Combin. Theory Ser. A}, vol. 13, no. 1, pp. 145--147, Jul. 1972,
+\href{https://doi.org/10.1016/0097-3165(72)90019-2}{doi: 10.1016/0097-3165(72)90019-2}.
+
+\bibitem{shelah}
+S. Shelah,
+``A combinatorial problem; stability and order for models and theories in infinitary languages,''
+\emph{Pacific J. Math.}, vol. 41, no. 1, pp. 247--260, Apr. 1972,
+\href{https://doi.org/10.2140/pjm.1972.41.247}{doi: 10.2140/pjm.1972.41.247}.
+
+\end{thebibliography}
+
+\end{document}
