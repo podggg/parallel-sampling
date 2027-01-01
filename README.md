@@ -14,13 +14,15 @@ The upper bound is a theorem of the library. A [program](lean/ParallelSampling/P
 
 For one interval, [ordered correction](lean/ParallelSampling/Correction.lean) proves the output law with the target in a fixed slot. The [batch bounds](lean/ParallelSampling/Batch.lean) cover the rejection second moment, the expected number of windows and the expected number of trials started. [Each block](lean/ParallelSampling/Exact.lean) of the recursion is sampled from its conditional law, and [its cost](lean/ParallelSampling/Cost.lean) obeys a recursion over its two halves. [The entropy profile](lean/ParallelSampling/Information.lean) of a uniform order of the sites gives the divergence of every level and the dependence measure. These feed [the depth bound](lean/ParallelSampling/Entropy.lean) and [the query bound](lean/ParallelSampling/Queries.lean). [Padding](lean/ParallelSampling/Padding.lean) with fair bits reduces every n to a power of two.
 
+For the lower bound, [`lower_bound_of_priors`](lean/ParallelSampling/LowerBound.lean) derives the theorem from the existence of hard priors. A [hard prior](lean/ParallelSampling/Prior.lean) is a finite family of strictly positive noisy laws on a grid, each with a target set of large mass, such that no sampler lands in the target within the caps on queries and rounds. A sampler close to its input must then exceed a cap, which bounds its expected depth. The theorem fixes the parameters, [pads](lean/ParallelSampling/PadPrior.lean) the input with fair bits, and covers the range where the bound is the floor of one.
+
 The lower-bound library includes the finite signed-query reduction, the core partition, clique weights and growth, [adaptive grid rounding](lean/ParallelSampling/FinitePrior.lean) and [the transfer from capped success to expected depth](lean/ParallelSampling/Truncation.lean).
 
 For a fixed list and anchor, [the graph estimate](lean/ParallelSampling/Integration.lean) derives a uniform tail bound from the local word costs, a coefficient representation, a covering net and explicit parameter inequalities. Its [moment argument](lean/ParallelSampling/TwoOrders.lean) uses the forward and reverse orders of a tuple. The [two-copy estimate](lean/ParallelSampling/LightGraph.lean) for light tests assumes bounds on the number and weight of completions.
 
 The [transcript comparison](lean/ParallelSampling/Replies.lean) bounds total variation for a finite sequence of Markov kernels. It takes the whitened covariance bounds, the conditional log density and moments, and the probabilities of exceptional histories as inputs. The proof charges each failure to its own marginal.
 
-The lower bound remains a paper proof. The library does not construct the full graph simulator and its Gaussian kernels or verify all parameter choices. The variant of the upper bound for single-site conditional access is not formalized.
+The existence of hard priors remains a paper proof, so the lower bound is not yet a theorem of the library. The library does not construct the graph prior, its simulator and Gaussian kernels, or the grid prior, and does not verify their parameter choices. The variant of the upper bound for single-site conditional access is not formalized.
 
 With Lean and mathlib pinned by the files in `lean/`, run
 

@@ -25,3 +25,4 @@ public import ParallelSampling.Bounds
 public import ParallelSampling.Information
 public import ParallelSampling.Assemble
 public import ParallelSampling.UpperBound
+public import ParallelSampling.LowerBound

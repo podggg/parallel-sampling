@@ -114,6 +114,58 @@ theorem E_comap_le (o : Q → ℝ) (m : Prog Q' α) (f : Post α)
           | inr a => exact hf a r q q' le
     exact key t s f hf
 
+/-- A payoff that decreases with the queries does not decrease. -/
+theorem E_comap_anti (o : Q → ℝ) (m : Prog Q' α) (f : Post α)
+    (hf : ∀ a r q q', q ≤ q' → f a r q' ≤ f a r q) :
+    m.E (fun x => c x * o (g x)) f ≤ (m.comap g c).E o f := by
+  induction m with
+  | pure a => simp
+  | ask S =>
+    rw [E_comap_ask,E_ask]
+    exact hf _ _ _ _ card_image_le
+  | draw p => simp
+  | bind m k ihm ihk =>
+    rw [comap_bind,E_bind,E_bind]
+    refine (ihm (fun a r q => (k a).E (fun x => c x * o (g x)) (shift f r q))
+      fun a r q q' le => E_mono _ (k a) fun b r' q1 =>
+        hf b _ _ _ (Nat.add_le_add_right le q1)).trans ?_
+    exact E_mono o (m.comap g c) fun a r q => ihk a (shift f r q) fun b r' q1 q2 le =>
+      hf b _ _ _ (Nat.add_le_add_left le q)
+  | par m₁ m₂ ih₁ ih₂ =>
+    rw [comap_par,E_par,E_par]
+    refine (ih₁ (fun a r q => m₂.E (fun x => c x * o (g x))
+        fun b r' q' => f (a,b) (max r r') (q + q'))
+      fun a r q q' le => E_mono _ m₂ fun b r' q1 =>
+        hf _ _ _ _ (Nat.add_le_add_right le q1)).trans ?_
+    exact E_mono o (m₁.comap g c) fun a r q =>
+      ih₂ (fun b r' q' => f (a,b) (max r r') (q + q')) fun b r' q1 q2 le =>
+        hf _ _ _ _ (Nat.add_le_add_left le q)
+  | loop body s ih =>
+    rw [comap_loop,E_loop,E_loop]
+    refine iSup_mono fun t => ?_
+    have key : ∀ (t : ℕ) (s : _) (f : Post _),
+        (∀ a r q q', q ≤ q' → f a r q' ≤ f a r q) →
+        iter (fun s u => (body s).E (fun x => c x * o (g x)) u) t s f ≤
+          iter (fun s u => ((body s).comap g c).E o u) t s f := by
+      intro t
+      induction t with
+      | zero => intro s f _; exact le_rfl
+      | succ t it =>
+        intro s f hf
+        simp only [iter]
+        refine (ih s _ ?_).trans (E_mono o _ ?_)
+        · intro x r q q' le
+          cases x with
+          | inl s' =>
+            exact iter_mono (fun s => E_mono _ (body s)) t s' fun a r' q1 =>
+              hf a _ _ _ (Nat.add_le_add_right le q1)
+          | inr a => exact hf a r q q' le
+        · intro x r q
+          cases x with
+          | inl s' => exact it s' _ fun a r' q1 q2 le => hf a _ _ _ (Nat.add_le_add_left le q)
+          | inr a => exact le_rfl
+    exact key t s f hf
+
 /-- A payoff that ignores the queries keeps its value. -/
 theorem E_comap_of_free (o : Q → ℝ) (m : Prog Q' α) (f : Post α)
     (hf : ∀ a r q q', f a r q = f a r q') :
