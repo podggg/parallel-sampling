@@ -6,9 +6,11 @@ The manuscript addresses the optimal round exponent in [Question 1 of *Parallel 
 
 ## Lean
 
-The library proves the finite signed-query reduction, the core partition, the clique-weight bound from the site factors, the deterministic clique-growth bound, the two-copy estimate for light tests, and the adaptive grid-rounding lemma. It also checks the one-batch sampler and its second-moment bound.
+The formalization covers the one-batch sampler and its second-moment bound, the finite signed-query reduction, the core partition, clique weights and growth, and the adaptive grid-rounding lemma.
 
-The two main complexity theorems are paper proofs. The library does not yet establish the uniform random-graph estimate, the Gaussian transcript comparison, or the complete recursive cost analysis.
+For a fixed list and anchor, [the graph estimate](lean/ParallelSampling/Integration.lean) derives a uniform tail bound from the local word costs, a coefficient representation, a covering net and explicit parameter inequalities. Its [moment argument](lean/ParallelSampling/TwoOrders.lean) uses the forward and reverse orders of a tuple. The [two-copy estimate](lean/ParallelSampling/LightGraph.lean) for light tests assumes bounds on the number and weight of completions.
+
+The two complexity theorems remain paper proofs. In particular, instantiating the graph estimates for the full construction, coupling the adaptive Gaussian transcripts and bounding the total recursive cost are outside the current formalization.
 
 With Lean and mathlib pinned by the files in `lean/`, run
 

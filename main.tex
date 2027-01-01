@@ -272,7 +272,7 @@ The second bound follows by conditioning on all other bits.
 
 For~\eqref{eq:maj} take $|c|\one_P$ and the children's lists multiplied by $A_q$. The first inequality follows from~\eqref{eq:rec}. For the second, $|c|\mu(P)\le(1+4nA_q)\mu(|F|)$, and the child lists satisfy the inductive bound. For~\eqref{eq:norm} use
 $\mu(|F|)\le|\mu(F)|+2\mu(|F-c\one_P|)$.
-A map applied to a child gives at most four signed maps on the parent with at most one further site. For a difference, split the input bit if necessary and apply the two substitutions. For a violation simply add the pin. At zero terms both claims are trivial. There are $O(\log(q+1))$ levels, each costing at most $O(n A_q)$ in either recursion, which proves the bounds.
+A map applied to a child gives at most four signed maps on the parent with at most one further site. For a difference, split the input bit if necessary and apply the two substitutions. For a violation, add the pin if the site is new. Otherwise the substitution makes the indicator constant. At zero terms both claims are trivial. There are $O(\log(q+1))$ levels, each costing at most $O(n A_q)$ in either recursion, which proves the bounds.
 \end{IEEEproof}
 
 \section{The Hard Distribution}\label{sec:prior}
@@ -385,19 +385,24 @@ for $L=T$, $E=\varnothing$, and for $L=C$, $|E|\le N$.
 \begin{IEEEproof}
 Fix the data and normalize $\nu_{D,L}(|G|)=1$. Excluding a particular vertex from the mean costs at most $2^{2W-M}$. Its coefficient after averaging is $2^{-M}/W$, fixing its word costs at most $2^{2W}$ by the singleton condition, and we may keep only singleton conditions elsewhere. Thus the total bias is at most $N2^{2W-M}<\gamma/4$ in the case with exclusions.
 
-Take the even integer $p=2^{L/16}$. Expand the $p$th moment of $X(F)-\EE X(F)$, abbreviating~\eqref{eq:ext} by $X$. Each tuple consists of $p$ extensions with centered test indicators. A term vanishes if any one extension shares no vertex with the others, since its test bits are independent. Order the remaining tuples by connected components of the intersection graph, traversing each component from a root. At least $p/2$ steps meet earlier extensions. The absolute centered expectation is at most $2^p$ times the probability of all tests together. In fact in each term of the centering expansion, requiring a common bit independently several times only reduces the probability.
+Take the even integer $p=2^{L/16}$. Expand the $p$th moment of $X(F)-\EE X(F)$, abbreviating~\eqref{eq:ext} by $X$. Each tuple consists of $p$ extensions with centered test indicators. A term vanishes if any one extension shares no vertex with the others, since its test bits are independent. The absolute centered expectation is at most $2^p$ times the probability of all tests together. In fact in each term of the centering expansion, requiring a common bit independently several times only reduces the probability.
 
-Sum in this order using the product of successive conditional probabilities and the absolute weights with $U_{D\cup U}(|G|)$. A disjoint step has sum at most one. At a meeting step specify the exact set $S$ of $j\ge1$ previously used vertices in the new extension. Grant their memberships and all required edges within $S$ and to $D$. For the fresh vertices all probabilities, including edges to $S$, cancel as in the mean. Keep just their singleton constraints and bound the cost of fixing $S$ by~\eqref{eq:hi}. The resulting sum is at most
+Fix an order of the tuple. At each step multiply the weight $(b_{D\cup U}/b_D) U_{D\cup U}(|G|)$ by the probability of the new test conditional on the earlier tests. Call the step disjoint if $U$ contains no previously used vertex. Such steps have total weight at most one by normalization. For a meeting step, fix the exact set $S$ of $j\ge1$ previously used vertices in $U$. Grant their memberships and all required edges within $S$ and to $D$. For the fresh vertices all probabilities, including edges to $S$, cancel as in the mean. Keep just their singleton constraints and bound the cost of fixing $S$ by~\eqref{eq:hi}. The resulting sum is at most
 \[
  W^{-j}2^{Cdj+C\binom j2-\sum_{v\in S} e_v}
  =W^{-j}2^{-\Delta_d(S)}.
 \]
-There are at most $(pk)^j$ choices of $S$. By~\eqref{eq:gap} the entire meeting step costs at most $\beta=\sum_{j\ge1}(pk2^{-L}/W)^j\le2^{-.9L}$. These bounds hold for each prefix, so summing from the last step back and allowing all orderings and patterns of meetings gives
+Put $z=2^{-L}/W$ and $\alpha=2^{-.45L}$. At most $pk$ vertices have appeared. By~\eqref{eq:gap} the sum over all meeting steps at this prefix is bounded by
 \[
- \EE|X(F)-\EE X(F)|^p\le p!\,4^p\beta^{p/2}
- \le 2^{-3pL/8}.
+ \sum_{\varnothing\ne S\subseteq[pk]}z^{|S|}
+ =(1+z)^{pk}-1\le2pkz\le\alpha^2 .
 \]
-The probability of an error above $\gamma/4$ about the mean is at most $2^{-pL/4}$.
+
+Multiply each disjoint step by $\alpha$ and each meeting step by $1/\alpha$. The rescaled sum of continuations is at most $2\alpha$ at every prefix, so the rescaled tuple weights sum to at most $(2\alpha)^p$. Use just the forward and reverse orders. In a nonvanishing tuple every position shares a vertex with another position, so it meets an earlier extension in at least one order. Its two multipliers have product at least one. The unscaled tuple weight is thus at most the arithmetic mean of the two rescaled weights. Restoring the centering factor gives
+\[
+ \EE|X(F)-\EE X(F)|^p\le (4\alpha)^p\le 2^{-3pL/8}.
+\]
+Markov's inequality gives $\PP\{|X(F)-\EE X(F)|\ge\gamma/4\}\le 2^{-pL/4}$.
 
 Use a $\gamma^2$-net on the unit sphere of $\nu_{D,L}(|\cdot|)$ of size at most $(1+2/\gamma^2)^q$, by volume packing. The logarithm of the number of lists, anchors $D$ and net points together is $q\,\poly(n)$, with an extra $N\poly(n)$ for exclusions only at $C$. In both cases it is $o(pL)$, since $p$ equals $2^{T/16}$ or $\Lambda^8$, respectively. On success $X(|G|)\le1+\gamma/2$ on the net. Its supremum on the sphere is at most $(1+\gamma/2)/(1-\gamma^2)$ by subadditivity. Moving off the net costs at most $3\gamma^2$ in either estimate, proving~\eqref{eq:int}.
 \end{IEEEproof}
@@ -512,14 +517,14 @@ Group the retained tests by round, basis member and original anchor. For survivi
 
 In any one family prescribe any subset of the remaining outside vertices and grant all their memberships and required edges to one another and the current anchor. The expected number of completions under the product law is at most
 \begin{equation}\label{eq:completion}
- (kW+1)^{T+1}(2q\,2^{T})^T\le B_*=\Lambda^2.
+ (1+2kWq\,2^{T})^T\le B_*=\Lambda^2.
 \end{equation}
 In fact, deleting the $j$ still missing vertices from the original core $A$ gives
 \[
  \sum_{v\ {\rm missing}}(a_v-\ell_i(x_v))
  \le jT+Cj(|A|-j)+C\binom j2 ,
 \]
-using the original list for $\ell_i$. The remaining bits have joint probability at most $2^{-Mj+jT}\prod_{v\ {\rm missing}}2^{\ell_i(x_v)}$. Sum the words by~\eqref{eq:hi}, then the positions and rates. This bound also applies to a prescribed exact intersection with a given set. Here $\log q\le T/256$ and $\log(kW+1)=o(T)$ by~\eqref{eq:params} and~\eqref{eq:sizes}.
+using the original list for $\ell_i$. The remaining bits have joint probability at most $2^{-Mj+jT}\prod_{v\ {\rm missing}}2^{\ell_i(x_v)}$. Within a family the missing set determines the test, since the anchor and the granted vertices are fixed. List the missing vertices in a fixed order and pad to $T$ slots with blanks. Dropping the order and distinctness constraints, each slot contributes one for a blank and at most $2kWq\,2^T$ for a vertex by~\eqref{eq:hi}. This proves~\eqref{eq:completion}, also for a prescribed exact intersection. Here $\log q\le T/256$ and $\log(kW+1)=o(T)$ by~\eqref{eq:params} and~\eqref{eq:sizes}.
 
 \subsection{Growth of Known Cliques}
 \begin{lemma}\label{lem:growth}
