@@ -10,3 +10,4 @@ public import ParallelSampling.Truncation
 public import ParallelSampling.Queries
 public import ParallelSampling.Replies
 public import ParallelSampling.Program
+public import ParallelSampling.Prefix
