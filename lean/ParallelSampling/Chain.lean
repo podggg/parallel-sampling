@@ -422,4 +422,24 @@ theorem conditional_upper_bound (hn : 2 ≤ n) (hμ : Valid μ) (ho : Conditiona
       ring
     _ = _ := by rw [m]
 
+/-- The same bound for every ε > 0. Above one the sampler for ε = 1
+is used. -/
+theorem conditional_upper_bound_all (hn : 2 ≤ n) (hμ : Valid μ) (ho : Conditional o μ) {ε : ℝ}
+    (hε : 0 < ε) :
+    (∀ F : Word (Fin n) → ℝ≥0∞,
+      (conditionalSampler n (min ε 1 / 2)).E o (fun x _ _ => F x) =
+        ∑ x, ENNReal.ofReal (μ x) * F x) ∧
+    (conditionalSampler n (min ε 1 / 2)).E o (fun _ r _ => (r : ℝ≥0∞)) ≤
+      ENNReal.ofReal (2 + depthConstant ((2:ℝ)^(min ε 1 / 4)) *
+        Real.sqrt (dependence μ / Nat.clog 2 n)) ∧
+    (conditionalSampler n (min ε 1 / 2)).E o (fun _ _ q => (q : ℝ≥0∞)) ≤
+      ENNReal.ofReal (2944 / (min ε 1 * Real.log 2)^2 * (n:ℝ)^(1+ε)) := by
+  have m0 : 0 < min ε 1 := lt_min hε one_pos
+  obtain ⟨law,rounds,queries⟩ := conditional_upper_bound μ hn hμ ho m0 (min_le_right ε 1)
+  refine ⟨law,rounds,queries.trans (ENNReal.ofReal_le_ofReal ?_)⟩
+  have n1 : (1:ℝ) ≤ n := by exact_mod_cast (show 1 ≤ n by omega)
+  have l2 : 0 < Real.log 2 := Real.log_pos (by norm_num)
+  exact mul_le_mul_of_nonneg_left
+    (Real.rpow_le_rpow_of_exponent_le n1 (by linarith only [min_le_left ε 1])) (by positivity)
+
 end ParallelSampling.Upper
