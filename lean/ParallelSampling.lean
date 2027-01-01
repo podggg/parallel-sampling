@@ -19,3 +19,9 @@ public import ParallelSampling.Stage
 public import ParallelSampling.Recursive
 public import ParallelSampling.Phase
 public import ParallelSampling.Exact
+public import ParallelSampling.Root
+public import ParallelSampling.Cost
+public import ParallelSampling.Bounds
+public import ParallelSampling.Information
+public import ParallelSampling.Assemble
+public import ParallelSampling.UpperBound
