@@ -12,7 +12,9 @@ The lower-bound library includes the finite signed-query reduction, the core par
 
 For a fixed list and anchor, [the graph estimate](lean/ParallelSampling/Integration.lean) derives a uniform tail bound from the local word costs, a coefficient representation, a covering net and explicit parameter inequalities. Its [moment argument](lean/ParallelSampling/TwoOrders.lean) uses the forward and reverse orders of a tuple. The [two-copy estimate](lean/ParallelSampling/LightGraph.lean) for light tests assumes bounds on the number and weight of completions.
 
-The two complexity theorems remain paper proofs. In particular, instantiating the graph estimates for the full construction, coupling the adaptive Gaussian transcripts and deriving the entropy identities and cost recurrences from an implementation of the sampler remain open in Lean.
+The [transcript comparison](lean/ParallelSampling/Replies.lean) bounds total variation for a finite sequence of Markov kernels. It takes the whitened covariance bounds, the conditional log density and moments, and the probabilities of exceptional histories as inputs. The proof charges each failure to its own marginal.
+
+Both main complexity theorems remain paper proofs. The library does not construct the full graph simulator and its Gaussian kernels, verify all parameter choices, or derive the entropy identities and cost recurrences from a recursive implementation.
 
 With Lean and mathlib pinned by the files in `lean/`, run
 

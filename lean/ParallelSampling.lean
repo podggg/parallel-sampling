@@ -8,3 +8,4 @@ public import ParallelSampling.LightGraph
 public import ParallelSampling.Integration
 public import ParallelSampling.Truncation
 public import ParallelSampling.Queries
+public import ParallelSampling.Replies

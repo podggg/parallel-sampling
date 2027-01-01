@@ -587,24 +587,28 @@ Except with negligible probability over the simulation, in every batch the recor
 Add the known and heavy contributions and the difference of the two light estimates. Including the discarded tails, each basis value differs from $\Psi(G)$ by at most $3\gamma$. All failure probabilities above remain negligible after summing over at most $q\le\eps^{-1/4}$ basis vectors and $r_*$ rounds. Extend the estimates linearly. The determinant choice bounds the error relative to $\Psi$ by $3q\gamma Z(G)$ for any $G$. By~\eqref{eq:Z} and~\eqref{eq:approx} the error relative to $\LL$ is at most $(6q+4)\gamma\LL(|G|)\le\eps^4\LL(|G|)$. Charge the exception in Lemma~\ref{lem:int} once under the original graph marginal.
 \end{IEEEproof}
 
-\section{Coupling the Adaptive Replies}\label{sec:gaussian}
+\section{Comparing Adaptive Transcripts}\label{sec:gaussian}
 \begin{lemma}\label{lem:tv}
 For any measurable policy with at most $m$ rows and $r_*$ rounds, the joint laws of graph and transcript under the true experiment and the simulator have total variation distance $o(1)$, uniformly in the policy.
 \end{lemma}
 \begin{IEEEproof}
 Fix the coins and start with raw Gaussian replies including the total. Each round substitute the estimate of Proposition~\ref{prop:estimate} in~\eqref{eq:noise} for the entire list so far. From this joint Gaussian model sample the new rows given the actual past values, using fresh randomness. Keep independent rows in chronological order and restore dependent replies by linearity. Stop with a default answer on detectable failures, including a singular covariance on independent rows.
 
-For a fixed graph the ordinary Gaussian conditional laws apply under adaptivity. Following a given list is determined by its observed prefix values, and there are finitely many lists. At a matching prefix, whiten the true past and then whiten the new rows after subtracting their true regression on the past. The transformation is lower block triangular. In these coordinates the true model is standard normal. Under~\eqref{eq:goal}, Section~\ref{sec:prior} bounds the approximate mean in norm by $\eps$ and the covariance error in operator norm by $\eps$, since the comparison holds in every direction.
+For a fixed graph the ordinary Gaussian conditional laws apply under adaptivity. Following a given list is determined by its observed prefix values, and there are finitely many lists. At any fixed prefix, whiten the true past and then whiten the new rows after subtracting their true regression on the past. The transformation is lower block triangular. In these coordinates the true model is standard normal. Under~\eqref{eq:goal}, Section~\ref{sec:prior} bounds the approximate mean in norm by $\eps$ and the covariance error in operator norm by $\eps$, since the comparison holds in every direction.
 
-At transformed past $z$, Gaussian conditioning gives a conditional mean of norm at most $\eps+\eps(\norm z+\eps)/(1-\eps)$ and a covariance error at most $\eps+\eps^2/(1-\eps)$. Indeed the cross block has norm at most $\eps$ and the inverse past block has norm at most $(1-\eps)^{-1}$. For mean $v$ and covariance eigenvalues $1+u_i$, divergence to the standard normal is
+The cross block has norm at most $\eps$, and the past covariance has inverse norm at most $(1-\eps)^{-1}\le 2$. At transformed past $z$, the conditional mean $v$ therefore has norm at most $\eps+2\eps(\norm z+\eps)\le 2\eps(1+\norm z)$. The conditional covariance differs from the identity by at most $\eps+2\eps^2\le 2\eps$ in operator norm. Writing its eigenvalues as $1+u_i$, the divergence to the standard normal is
 \[
  \tfrac12\left(\norm v^2+\sum_i(u_i-\ln(1+u_i))\right).
 \]
-Since $u-\ln(1+u)\le2u^2$ for $|u|\le1/2$, Pinsker's inequality bounds the conditional distance by $O(\eps(\sqrt m+1+\norm z))$.
+For $|u|\le1/2$ we have $u-\ln(1+u)\le2u^2$. Thus the conditional distance is at most $4\eps\sqrt{(1+\norm z)^2+m}$, using only $\TV\le 2\sqrt{\KL}$, a weak form of Pinsker's inequality.
 
-For each list the transformed past $z$ is obtained from the full true seed vector by a matrix with orthonormal rows. Thus $\norm z$ is bounded simultaneously over all prefixes by the seed norm. This exceeds $\eps^{-1/4}$ with probability at most $\eps^{1/4}$ by~\eqref{eq:sizes} and Markov's inequality.
+Include the graph and the prefix in the state. The exposure record can be reconstructed from them. Let $P,Q$ be the current state laws and $K,L$ the next-step kernels in the true and simulated experiments. Let $A$ denote $\norm z>\eps^{-1/4}$ and $B$ an exposure or estimation failure, including the exposures prescribed by this prefix. Then $Q(B)$ is negligible. Also $P(A)\le\eps^{1/4}$ by~\eqref{eq:sizes} and Markov's inequality, since for every list $z$ is a projection of the true seed vector onto orthonormal rows. Off $A\cup B$ the kernel distance is at most $\delta=4\eps\sqrt{(1+\eps^{-1/4})^2+m}$.
 
-Share the graph and coins. At matching prefixes make the prescribed exposures, then maximally couple the reply kernels. The true side uses the graph and its past. The simulator uses only its record. After a mismatch continue each marginal separately. Charge excess past norm to the true marginal and estimate or exposure failures to the simulator marginal, without conditioning their bounds on agreement. The sum of the remaining errors is $O(r_*\eps(\sqrt m+1+\eps^{-1/4}))=o(1)$. Replacing exceptional true seeds costs a further negligible probability. Normalizing by the total cannot increase distance.
+For any next-state event $E$, put $f(x)=\one_{A^c}(x)K(x,E)$. We have $K(\cdot,E)\le f+\one_A$ and $f\le L(\cdot,E)+\delta+\one_B$. Since $0\le f\le1$, integration and the same argument with the roles reversed give
+\[
+ \TV(PK,QL)\le\TV(P,Q)+\delta+P(A)+Q(B).
+\]
+The initial laws agree. Summing over $r_*$ steps gives $o(1)$. Replacing exceptional seeds costs a further negligible probability. Normalizing by the total cannot increase distance.
 \end{IEEEproof}
 
 \begin{proposition}\label{prop:capped}
